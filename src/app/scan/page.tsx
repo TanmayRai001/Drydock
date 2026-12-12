@@ -7,7 +7,7 @@ import styles from "./page.module.css";
 export const metadata: Metadata = {
   title: "Scan a repo",
   description:
-    "Paste a public GitHub repository and get a ranked, plain-English security report: secrets, secrets in git history, injection, unsafe rendering, auth and config.",
+    "Paste a public GitHub repository and get a ranked, plain-English security report: secrets, secrets in git history, injection, unsafe rendering, JWT and session setup, and risky configuration.",
 };
 
 /**

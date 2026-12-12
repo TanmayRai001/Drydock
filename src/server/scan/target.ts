@@ -5,9 +5,7 @@
  * Pure string logic, no Node imports: the scan form reuses it to normalise input.
  */
 
-const OWNER = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})";
-const REPO = "[A-Za-z0-9._-]{1,100}";
-const GITHUB_URL = new RegExp(`^https://github\\.com/(${OWNER})/(${REPO})$`);
+import { parseGitHubUrl } from "@/engine/github-url";
 
 export type TargetCheck =
   | { ok: true; target: string; kind: "github"; owner: string; repo: string }
@@ -15,9 +13,12 @@ export type TargetCheck =
   | { ok: false; reason: string };
 
 /**
- * Accepts "https://github.com/owner/repo", with or without a trailing slash or ".git",
- * "github.com/owner/repo" and "owner/repo". Returns the canonical https URL.
- * Anything else (other hosts, credentials in the URL, query strings, deep links) is refused.
+ * Accepts "https://github.com/owner/repo", with or without a trailing slash, ".git" or a
+ * "/tree/<branch>" suffix, plus the friendly forms "github.com/owner/repo", "www.github.com/…",
+ * "http://github.com/…" and "owner/repo". Returns the canonical https URL.
+ *
+ * This layer only rewrites friendly forms; whether the result is a scannable repository URL is
+ * decided by the engine's parseGitHubUrl, the single source of truth shared with the server.
  */
 export function normalizeGitHubUrl(input: string): string | null {
   let s = input.trim();
@@ -27,16 +28,9 @@ export function normalizeGitHubUrl(input: string): string | null {
   if (/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(s)) s = `https://github.com/${s}`;
   else if (/^(www\.)?github\.com\//i.test(s)) s = `https://${s}`;
   s = s.replace(/^http:\/\//i, "https://").replace(/^https:\/\/www\.github\.com\//i, "https://github.com/");
-  s = s.replace(/^https:\/\/github\.com\//i, "https://github.com/");
   s = s.replace(/\/+$/, "");
-  // A link to a branch ("…/tree/main") scans the default branch of the same repository.
-  s = s.replace(/^(https:\/\/github\.com\/[^/]+\/[^/]+)\/tree\/[^?#]+$/, "$1");
-  s = s.replace(/\.git$/i, "");
-  const m = GITHUB_URL.exec(s);
-  if (!m) return null;
-  const repo = m[2];
-  if (repo === "." || repo === ".." || repo.startsWith(".")) return null;
-  return `https://github.com/${m[1]}/${repo}`;
+  const parsed = parseGitHubUrl(s);
+  return parsed.ok ? parsed.webUrl : null;
 }
 
 export function checkTarget(raw: string, allowLocal: boolean): TargetCheck {

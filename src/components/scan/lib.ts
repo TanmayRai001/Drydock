@@ -74,6 +74,15 @@ export function firstSentence(text: string): string {
   return m ? m[1] : text.trim();
 }
 
+/** A canonical repository URL as the scanner produces it. Links are only built from these. */
+export const GITHUB_REPO_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+
+/** GitHub link to the scanned commit, or null unless both parts look exactly as expected. */
+export function commitUrl(result: Pick<ScanResult, "target" | "commit">): string | null {
+  if (!result.commit || !/^[0-9a-f]{7,40}$/.test(result.commit) || !GITHUB_REPO_URL.test(result.target)) return null;
+  return `${result.target}/tree/${result.commit}`;
+}
+
 export function repoName(result: ScanResult): string {
   return displayName(result.target);
 }

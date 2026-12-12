@@ -1,4 +1,8 @@
-/** "What it catches": rule families as cards, each with a small real code fragment. */
+/**
+ * "What it catches": rule families as cards, each with a small real code fragment.
+ * Family ids and severities are the engine's own (src/engine/rules/catalog-*.ts), and every
+ * fragment is something the rule really reports at that severity.
+ */
 import type { ReactNode } from "react";
 import s from "./Section.module.css";
 import styles from "./RuleFamilies.module.css";
@@ -8,7 +12,7 @@ type Sev = "critical" | "high" | "medium";
 const RULES: { family: string; sev: Sev; title: string; code: ReactNode }[] = [
   {
     family: "inject.sql",
-    sev: "critical",
+    sev: "high",
     title: "SQL built from request data",
     code: (
       <>
@@ -19,7 +23,7 @@ const RULES: { family: string; sev: Sev; title: string; code: ReactNode }[] = [
     ),
   },
   {
-    family: "inject.shell",
+    family: "inject.command",
     sev: "critical",
     title: "Shell commands with user input",
     code: (
@@ -31,20 +35,18 @@ const RULES: { family: string; sev: Sev; title: string; code: ReactNode }[] = [
     ),
   },
   {
-    family: "auth.route",
+    family: "auth.jwt",
     sev: "high",
-    title: "API routes with no auth check",
+    title: "JWTs signed with a secret in the code",
     code: (
       <>
-        <K>export async function</K> <T>DELETE</T>() {"{"}
-        {"\n"}
-        {"  "}
-        <K>await</K> db.note.deleteMany()
+        jwt.sign(user, process.env.JWT_SECRET{"\n"}
+        {"  "}|| <T>&quot;dev-secret&quot;</T>)
       </>
     ),
   },
   {
-    family: "secrets.hardcoded",
+    family: "secret.hardcoded",
     sev: "critical",
     title: "Live keys in source and config",
     code: (
@@ -54,12 +56,12 @@ const RULES: { family: string; sev: Sev; title: string; code: ReactNode }[] = [
     ),
   },
   {
-    family: "secrets.client",
-    sev: "critical",
+    family: "secret.client-exposed",
+    sev: "high",
     title: "Server secrets sent to the browser",
     code: (
       <>
-        <T>NEXT_PUBLIC_</T>SERVICE_KEY=
+        <T>NEXT_PUBLIC_</T>SERVICE_ROLE_KEY=
         <S>eyJh••••</S>
       </>
     ),
@@ -76,8 +78,8 @@ const RULES: { family: string; sev: Sev; title: string; code: ReactNode }[] = [
     ),
   },
   {
-    family: "xss.render",
-    sev: "high",
+    family: "xss.dangerous-html",
+    sev: "medium",
     title: "User HTML rendered as markup",
     code: (
       <>
@@ -88,7 +90,7 @@ const RULES: { family: string; sev: Sev; title: string; code: ReactNode }[] = [
     ),
   },
   {
-    family: "config.session",
+    family: "config.insecure-session",
     sev: "medium",
     title: "Weak session and cookie defaults",
     code: (

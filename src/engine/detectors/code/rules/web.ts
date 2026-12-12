@@ -94,6 +94,8 @@ function checkHtmlCall(n: Node, fn: FnCtx, fc: FileCtx): void {
 
 const JSONISH_TYPE = /content-type['"`]?\s*[,:]\s*['"`](application\/json|text\/plain|text\/csv|image\/)|\.type\(\s*['"`](json|text|txt|application\/json|text\/plain)|\.json\(/i;
 
+const NON_HTML_TYPE = /content-type['"`]?\s*[,:]\s*['"`](application\/json|text\/plain)|\.type\(\s*['"`](json|text|txt|application\/json|text\/plain)/i;
+
 function reflected(at: Node, value: Node | undefined, what: string, fn: FnCtx, fc: FileCtx): void {
   const v = unwrap(value);
   if (!v) return;
@@ -102,8 +104,7 @@ function reflected(at: Node, value: Node | undefined, what: string, fn: FnCtx, f
   const built = v.type === "TemplateLiteral" || (v.type === "BinaryExpression" && v.operator === "+");
   if (!built && x.whole) return; // objects are sent as JSON
   // Explicit non-HTML content type in the handler.
-  const fnText = fc.file.content.slice(fn.node.start ?? 0, fn.node.end ?? 0);
-  if (/content-type['"`]?\s*[,:]\s*['"`](application\/json|text\/plain)|\.type\(\s*['"`](json|text|txt|application\/json|text\/plain)/i.test(fnText)) return;
+  if (fc.testNodeText(fn.node, "non-html-type", NON_HTML_TYPE)) return;
   fc.report({
     ruleId: "xss.reflected",
     severity: "high",

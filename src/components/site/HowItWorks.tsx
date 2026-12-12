@@ -1,4 +1,4 @@
-/** "How it works": the four steps of a scan, plus the benchmark note (anchor #benchmark). */
+/** "How it works": the four steps of a scan, plus the benchmark note linking to /benchmark. */
 import Link from "next/link";
 import s from "./Section.module.css";
 import styles from "./HowItWorks.module.css";
@@ -26,7 +26,7 @@ const STEPS = [
     n: "04",
     title: "Rank and explain",
     body: "A score with its math shown, and three fixes first.",
-    trace: "41/100 · D · fix 3 first",
+    trace: "42/100 · D · fix 3 first",
   },
 ];
 
@@ -68,7 +68,7 @@ export function HowItWorks() {
               gets dropped.
             </p>
           </div>
-          <Link href="/docs/benchmark" className={`${styles.benchLink} link-draw`}>
+          <Link href="/benchmark" className={`${styles.benchLink} link-draw`}>
             Read the benchmark notes
           </Link>
         </div>

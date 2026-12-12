@@ -7,6 +7,7 @@ import { SeverityIcon, SeverityTag } from "./Severity";
 import { buildMarkdown } from "./markdown";
 import {
   SEVERITY_LABEL,
+  commitUrl,
   findingAnchor,
   firstSentence,
   formatDuration,
@@ -31,7 +32,7 @@ interface Props {
 
 export function Report({ result, exampleLabel, onScanAnother, announce, headingRef }: Props) {
   const name = repoName(result);
-  const isGitHub = result.target.startsWith("https://github.com/");
+  const commitHref = commitUrl(result);
 
   return (
     <div className={styles.report}>
@@ -53,8 +54,8 @@ export function Report({ result, exampleLabel, onScanAnother, announce, headingR
               <div>
                 <dt>Commit</dt>
                 <dd className={styles.mono}>
-                  {isGitHub ? (
-                    <a href={`${result.target}/tree/${encodeURIComponent(result.commit)}`} target="_blank" rel="noreferrer noopener">
+                  {commitHref ? (
+                    <a href={commitHref} target="_blank" rel="noreferrer noopener">
                       {shortSha(result.commit)}
                       <span className={styles.ext} aria-hidden="true">
                         ↗
@@ -442,8 +443,8 @@ function Findings({ result, announce }: { result: ScanResult; announce: (m: stri
             <h3 className={styles.cleanTitle}>No issues found by these rules</h3>
             <p className={styles.cleanText}>
               Shipcheck runs a small set of high-precision rules: hardcoded secrets, secrets in recent git history, injection,
-              unsafe rendering, missing auth checks and risky configuration. A clean result means none of those patterns
-              matched. It is not a guarantee that the code is secure.
+              unsafe rendering, weak JWT and session setup, and risky configuration. A clean result means none of those
+              patterns matched. It is not a guarantee that the code is secure.
             </p>
           </div>
         </div>

@@ -53,6 +53,11 @@ export const LIMITS = {
   maxBodyBytes: 2048,
   maxTargetChars: 300,
   scansPerWindow: 5,
+  /**
+   * Scans per window across all callers. The per-caller key comes from X-Forwarded-For, which a
+   * client can forge when no proxy overwrites it; this cap bounds the total either way.
+   */
+  globalScansPerWindow: 60,
   windowMs: 10 * 60 * 1000,
   maxConcurrentScans: 2,
   maxQueued: 4,

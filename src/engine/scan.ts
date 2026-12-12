@@ -6,9 +6,9 @@
  */
 import { lstat } from "node:fs/promises";
 import path from "node:path";
-import { detectCode } from "./detectors/code";
+import { analyzeCodeAsync, detectCode } from "./detectors/code";
 import { scanHistory } from "./detectors/history";
-import { detectSecrets } from "./detectors/secrets";
+import { detectSecrets, scrubFindings } from "./detectors/secrets";
 import { acquireTarget, runGit, ShipcheckError, type AcquireOptions } from "./fetch";
 import { collectFiles } from "./files";
 import { RULES } from "./rules/catalog";
@@ -19,6 +19,10 @@ export { ShipcheckError } from "./fetch";
 export type { ShipcheckErrorCode } from "./fetch";
 
 const DEFAULT_HISTORY_DEPTH = 20;
+/** Time the code checks may take before remaining files are skipped (with a note). */
+const DEFAULT_CODE_BUDGET_MS = 60_000;
+/** Findings listed in one result. The score still counts every finding. */
+export const MAX_LISTED_FINDINGS = 500;
 
 export interface DirectoryScanOptions extends ScanOptions {
   /** Label used as ScanResult.target (defaults to the directory path). */
@@ -39,8 +43,10 @@ function checkAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
 }
 
+/** First line of an error message with absolute paths removed: notes are shown to the user. */
 function errMessage(e: unknown): string {
-  return e instanceof Error ? e.message.split("\n")[0].slice(0, 200) : String(e).slice(0, 200);
+  const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);
+  return msg.replace(/(?:[A-Za-z]:)?[\\/](?:[^\s'"\\/]+[\\/])+[^\s'"]*/g, "…").slice(0, 200);
 }
 
 /** Drops findings whose rule is not in the catalog, so the UI can always explain them. */
@@ -51,13 +57,24 @@ function knownRules(findings: Finding[], source: string, notes: string[]): Findi
 }
 
 /**
- * Runs the code detector over all files; if it throws, re-runs it file by file
- * so one file that crashes the parser only loses that file's findings.
+ * Runs the code detector over all files (within a time budget); if it throws, re-runs it file
+ * by file so one file that crashes the parser only loses that file's findings.
  */
-async function runCodeDetector(ctx: ScanContext, notes: string[], signal?: AbortSignal): Promise<Finding[]> {
+async function runCodeDetector(
+  ctx: ScanContext,
+  notes: string[],
+  secretLiterals: Map<string, string[]>,
+  signal?: AbortSignal,
+  budgetMs = DEFAULT_CODE_BUDGET_MS,
+): Promise<Finding[]> {
   try {
-    return await detectCode(ctx);
+    const { findings, stats, secretLiterals: lits } = await analyzeCodeAsync(ctx.files, { signal, budgetMs });
+    for (const [file, l] of lits) secretLiterals.set(file, l);
+    const skipped = stats.filesSkipped["time-budget"] ?? 0;
+    if (stats.budgetExceeded) notes.push(`The code checks hit their ${Math.round(budgetMs / 1000)} s time limit, so ${skipped} code file(s) were not analysed.`);
+    return findings;
   } catch (e) {
+    if (signal?.aborted) throw e;
     notes.push(`The code checks hit an error (${errMessage(e)}); retrying file by file.`);
   }
   const out: Finding[] = [];
@@ -137,8 +154,10 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
 
   progress(opts, "code");
   checkAborted(signal);
+  /** Hardcoded secret literals the code rules found (JWT/session secrets), per file. */
+  const secretLiterals = new Map<string, string[]>();
   try {
-    findings.push(...knownRules(await runCodeDetector(ctx, notes, signal), "code", notes));
+    findings.push(...knownRules(await runCodeDetector(ctx, notes, secretLiterals, signal, opts.codeBudgetMs), "code", notes));
   } catch (e) {
     if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
     notes.push(`The code checks failed (${errMessage(e)}).`);
@@ -147,8 +166,14 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
   progress(opts, "score");
   // Same id twice (e.g. a detector reporting one issue twice) would confuse the UI.
   const unique = [...new Map(findings.map((f) => [f.id, f])).values()];
+  // Redaction is done by each detector; this re-checks every finding whatever produced it.
+  scrubFindings(unique, collected.files, secretLiterals);
   const sorted = sortFindings(unique);
   const { score, grade, deductions, counts } = scoreFindings(sorted);
+  const listed = sorted.slice(0, MAX_LISTED_FINDINGS);
+  if (sorted.length > listed.length) {
+    notes.push(`Only the ${listed.length} most important of ${sorted.length} findings are listed. The score and counts include all of them.`);
+  }
 
   const result: ScanResult = {
     target: opts.label ?? dir,
@@ -157,8 +182,8 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
     grade,
     deductions,
     counts,
-    topIds: pickTop(sorted),
-    findings: sorted,
+    topIds: pickTop(listed),
+    findings: listed,
     stats: {
       filesScanned: collected.files.length,
       filesSkipped: collected.skipped,

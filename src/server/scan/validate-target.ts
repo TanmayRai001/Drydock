@@ -1,12 +1,13 @@
-import { parseGitHubUrl } from "@/engine/fetch";
+import { parseGitHubUrl } from "@/engine/github-url";
 import { checkTarget } from "./target";
 
 export type ServerTargetCheck = { ok: true; target: string } | { ok: false; reason: string };
 
 /**
- * Server-side early validation. Our normaliser accepts friendly forms ("owner/repo",
- * "github.com/owner/repo"); the engine's parseGitHubUrl is the final authority on what a
- * scannable GitHub URL is, so every GitHub target passes through it before a slot is used.
+ * Server-side early validation, before a rate-limit or scanner slot is used. The normaliser
+ * accepts friendly forms ("owner/repo", "github.com/owner/repo") and hands the result to the
+ * engine's parseGitHubUrl, the single authority on what a scannable GitHub URL is. When the
+ * input is refused, parseGitHubUrl's message says why (port, credentials, other host…).
  */
 export function validateTarget(raw: string, allowLocal: boolean): ServerTargetCheck {
   const local = checkTarget(raw, allowLocal);

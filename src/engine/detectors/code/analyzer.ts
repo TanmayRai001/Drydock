@@ -2,7 +2,7 @@ import * as t from "@babel/types";
 import type { FlowStep } from "../../types";
 import { calleeName, isCall, isFunction, isMember, keyName, memberPath, propName, stringValue, unwrap, type Node } from "./ast";
 import { FileCtx, Scope, type Checker, type CodeRule, type FnCtx, type Taint, type VarState } from "./model";
-import { isSafeExpr, shapeOf, taintOf } from "./taint";
+import { capShape, isSafeExpr, shapeOf, taintOf } from "./taint";
 
 const ROUTE_METHODS = new Set(["get", "post", "put", "patch", "delete", "del", "all", "use", "options", "head", "route"]);
 const HTTP_EXPORTS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
@@ -442,6 +442,7 @@ function bindAssignment(n: t.AssignmentExpression, fn: FnCtx, fc: FileCtx): void
         shape = { text: shape.text + (rs?.text ?? ""), unsafe: [...shape.unsafe], built: true };
         if (rs) shape.unsafe.push(...rs.unsafe);
         else if (!isSafeExpr(n.right, fn, fc)) shape.unsafe.push(n.right);
+        capShape(shape);
       }
       fn.scope.assign(left.name, {
         taints,

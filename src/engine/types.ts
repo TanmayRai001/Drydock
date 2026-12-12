@@ -110,6 +110,8 @@ export interface ScanOptions {
   historyDepth?: number;
   maxFiles?: number;
   signal?: AbortSignal;
+  /** Time budget for the code checks in milliseconds (default 60 s). */
+  codeBudgetMs?: number;
   /** Called as the scan moves through its stages, so the UI can show real progress. */
   onProgress?: (stage: ScanStage, detail?: string) => void;
 }

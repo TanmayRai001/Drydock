@@ -66,9 +66,11 @@ function checkJwt(n: Node, fn: FnCtx, fc: FileCtx): void {
   if (method !== "sign" && method !== "verify" && method !== "decode") return;
   if (method === "decode") {
     // Decoding (no signature check) inside a request handler of a file that never verifies.
-    if (/\bverify\s*\(/.test(fc.file.content)) return;
-    const fnText = fc.file.content.slice(fn.node.start ?? 0, fn.node.end ?? 0);
-    if (![...fn.reqNames].some((r) => new RegExp(`\\b${r}\\.(headers|cookies|get|header|query|body)\\b`).test(fnText))) return;
+    if (fc.testFileText("verify-call", /\bverify\s*\(/)) return;
+    const reads = [...fn.reqNames].some((r) =>
+      fc.testNodeText(fn.node, `req-read:${r}`, new RegExp(`(?<![\\w$])${r.replace(/\$/g, "\\$")}\\.(headers|cookies|get|header|query|body)\\b`)),
+    );
+    if (!reads) return;
     fc.report({
       ruleId: "auth.jwt",
       severity: "high",
@@ -83,6 +85,7 @@ function checkJwt(n: Node, fn: FnCtx, fc: FileCtx): void {
   const secretArg = c.arguments[1] as Node | undefined;
   const lit = hardcodedString(secretArg, fn);
   if (lit !== null && lit.length > 0 && !/PUBLIC KEY/.test(lit)) {
+    fc.addSecretLiteral(lit);
     fc.report({
       ruleId: "auth.jwt",
       severity: "high",
@@ -106,6 +109,7 @@ function checkJwt(n: Node, fn: FnCtx, fc: FileCtx): void {
   } else {
     const fb = literalFallback(secretArg);
     if (fb !== null && fb.length > 0) {
+      fc.addSecretLiteral(fb);
       fc.report({
         ruleId: "auth.jwt",
         severity: "high",
@@ -230,6 +234,7 @@ function checkCors(n: Node, fn: FnCtx, fc: FileCtx): void {
 
 const ACAO = "access-control-allow-origin";
 const ACAC = "access-control-allow-credentials";
+const ACAC_TRUE = new RegExp(`${ACAC}['"\`]\\s*,\\s*(['"\`]true['"\`]|true)`);
 
 function headerCall(c: CallNode): { name: string; value: Node } | null {
   const callee = unwrap(c.callee as Node);
@@ -257,8 +262,7 @@ function checkCorsHeader(n: Node, fn: FnCtx, fc: FileCtx): void {
   const star = stringValue(h.value) === "*";
   const reflect = !star && reflectsRequestOrigin(h.value, fn, fc);
   if (!star && !reflect) return;
-  const fnText = fc.file.content.slice(fn.node.start ?? 0, fn.node.end ?? 0).toLowerCase();
-  const creds = new RegExp(`${ACAC}['"\`]\\s*,\\s*(['"\`]true['"\`]|true)`).test(fnText);
+  const creds = fc.testNodeText(fn.node, "acac-true", ACAC_TRUE, true);
   if (reflect && !creds) {
     fc.report({ ruleId: "config.cors", severity: "low", confidence: "medium", title: "CORS header echoes back any requesting origin", node: c, evidence: fc.text(c, 120) });
     return;
@@ -395,9 +399,11 @@ function checkSession(n: Node, fn: FnCtx, fc: FileCtx): void {
   const secretProp = objProp(opts, "secret") ?? objProp(opts, "keys");
   if (secretProp) {
     const v = unwrap(secretProp.value as Node);
-    let hard = hardcodedString(v, fn) !== null;
-    if (v && v.type === "ArrayExpression" && v.elements.length > 0) hard = v.elements.every((e) => hardcodedString(e as Node, fn) !== null);
+    let literals = [hardcodedString(v, fn)];
+    if (v && v.type === "ArrayExpression" && v.elements.length > 0) literals = v.elements.map((e) => hardcodedString(e as Node, fn));
+    const hard = literals.every((l) => l !== null);
     if (hard) {
+      for (const l of literals) fc.addSecretLiteral(l as string);
       fc.report({
         ruleId: "config.insecure-session",
         severity: "medium",
@@ -419,6 +425,7 @@ function checkSession(n: Node, fn: FnCtx, fc: FileCtx): void {
         extra: "secret",
       });
     } else if (literalFallback(v) !== null) {
+      fc.addSecretLiteral(literalFallback(v) as string);
       fc.report({
         ruleId: "config.insecure-session",
         severity: "medium",

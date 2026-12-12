@@ -20,7 +20,7 @@ export function collectConfigSecrets(files: { file: SourceFile; ast: t.File | nu
         const k = keyName(n);
         const v = stringValue(n.value as Node);
         if (k && v && v.length >= 4 && SECRET_KEY.test(k) && !out.has(k)) {
-          out.set(k, { file: file.path, line: n.loc?.start.line ?? 1 });
+          out.set(k, { file: file.path, line: n.loc?.start.line ?? 1, value: v });
         }
       }
       for (const key of VISITOR_KEYS[n.type] ?? []) {

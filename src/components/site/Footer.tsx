@@ -21,7 +21,7 @@ const COLUMNS = [
     title: "Project",
     links: [
       { label: "How it works", href: "/#how-it-works" },
-      { label: "Benchmark", href: "/docs/benchmark" },
+      { label: "Benchmark", href: "/benchmark" },
       { label: "Roadmap", href: "/#roadmap" },
       { label: "Source on GitHub", href: GITHUB_URL, external: true },
     ],

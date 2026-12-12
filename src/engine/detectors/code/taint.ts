@@ -336,6 +336,20 @@ export function isSafeExpr(node: Node | null | undefined, fn: FnCtx, fc: FileCtx
   }
 }
 
+/**
+ * Shapes are summaries, so they are bounded: without a cap, `s1 = s0 + s0; s2 = s1 + s1; …`
+ * doubles the text and the unsafe list on every line (35 s for a 20-line file), and a long
+ * literal makes keyword regexes over the text quadratic.
+ */
+export const MAX_SHAPE_TEXT = 4096;
+export const MAX_SHAPE_UNSAFE = 16;
+
+export function capShape(s: StrShape): StrShape {
+  if (s.text.length > MAX_SHAPE_TEXT) s.text = s.text.slice(0, MAX_SHAPE_TEXT);
+  if (s.unsafe.length > MAX_SHAPE_UNSAFE) s.unsafe.length = MAX_SHAPE_UNSAFE;
+  return s;
+}
+
 /** Identifiers that, by convention, hold internally built SQL fragments (column lists, placeholders, clauses). */
 const FRAGMENT_NAMES = /^(table|tableName|tbl|schema|schemaName|columns?|cols|fields?|fieldList|columnList|placeholders?|params?Placeholders|where|whereClause|whereSql|conditions?|clauses?|setClause|sets|updates|orderClause|limitClause|joins?|keys|values|valuesSql|selectList|projection|sqlFragment|fragment|filters?Sql)$/i;
 
@@ -346,15 +360,15 @@ const FRAGMENT_NAMES = /^(table|tableName|tbl|schema|schemaName|columns?|cols|fi
 export function shapeOf(node: Node | null | undefined, fn: FnCtx, fc: FileCtx, depth = 0): StrShape | null {
   const n = unwrap(node);
   if (!n || depth > 30) return null;
-  if (n.type === "StringLiteral") return { text: n.value, unsafe: [], built: false };
+  if (n.type === "StringLiteral") return capShape({ text: n.value, unsafe: [], built: false });
   if (n.type === "TemplateLiteral") {
     const shape: StrShape = { text: "", unsafe: [], built: n.expressions.length > 0 };
     n.quasis.forEach((q, i) => {
-      shape.text += q.value.cooked ?? q.value.raw;
+      if (shape.text.length < MAX_SHAPE_TEXT) shape.text += q.value.cooked ?? q.value.raw;
       const e = n.expressions[i];
       if (e) addPart(shape, e as Node, fn, fc, depth);
     });
-    return shape;
+    return capShape(shape);
   }
   if (n.type === "BinaryExpression" && n.operator === "+") {
     const shape: StrShape = { text: "", unsafe: [], built: true };
@@ -373,7 +387,7 @@ export function shapeOf(node: Node | null | undefined, fn: FnCtx, fc: FileCtx, d
       if (p.type === "Identifier" && fn.scope.lookup(p.name)?.shape) sawString = true;
       addPart(shape, p, fn, fc, depth);
     }
-    return sawString ? shape : null;
+    return sawString ? capShape(shape) : null;
   }
   if (n.type === "Identifier") {
     const st = fn.scope.lookup(n.name);
@@ -383,6 +397,11 @@ export function shapeOf(node: Node | null | undefined, fn: FnCtx, fc: FileCtx, d
 }
 
 function addPart(shape: StrShape, e: Node, fn: FnCtx, fc: FileCtx, depth: number): void {
+  addPartUncapped(shape, e, fn, fc, depth);
+  capShape(shape);
+}
+
+function addPartUncapped(shape: StrShape, e: Node, fn: FnCtx, fc: FileCtx, depth: number): void {
   const u = unwrap(e);
   if (!u) return;
   if (u.type === "StringLiteral") {

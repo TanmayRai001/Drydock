@@ -14,6 +14,7 @@ export const maxDuration = 150;
 // Process-wide limits. See src/server/scan/limits.ts.
 const requestLimiter = new SlidingWindowLimiter(30, LIMITS.windowMs); // any POST, incl. bad input
 const scanLimiter = new SlidingWindowLimiter(LIMITS.scansPerWindow, LIMITS.windowMs); // scans actually started
+const globalScanLimiter = new SlidingWindowLimiter(LIMITS.globalScansPerWindow, LIMITS.windowMs); // all callers together
 const slots = new ScanSlots(LIMITS.maxConcurrentScans, LIMITS.maxQueued);
 
 const BASE_HEADERS = {
@@ -59,6 +60,8 @@ export async function POST(request: Request): Promise<Response> {
 
   const scanWait = scanLimiter.take(key);
   if (scanWait) return errorResponse(429, errorEvent("rate_limited", scanWait));
+  const globalWait = globalScanLimiter.take("*");
+  if (globalWait) return errorResponse(503, errorEvent("busy", globalWait));
 
   const target = check.target;
   const encoder = new TextEncoder();

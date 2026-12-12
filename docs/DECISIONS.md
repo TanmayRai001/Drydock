@@ -73,3 +73,17 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 
 - **Chosen:** shared contracts (types, utilities, catalog layout, design tokens) were written first. Then four workstreams built in parallel, each owning its own files, and a fifth review pass followed.
 - **Why:** contracts first means parallel work can't drift apart. This is the same principle as agreeing an API schema before front-end and back-end teams split up.
+
+## D13. An independent review pass, with fixes proven by tests
+
+- **Chosen:** after the four builds, a separate reviewer audited security, accessibility and honesty, fixed what it found, and added a regression test for every fix (`tests/review/`). Full list: `docs/REVIEW.md`.
+- **What it caught that the builders missed:**
+  1. Full secret values leaking through code findings (snippets, evidence), against D7. Fixed by a final scrub pass over every finding. A test now plants about 19 fake secrets and proves none survive into the JSON or Markdown output.
+  2. Slow regular expressions and slow rules that a hostile repo could trigger to freeze the server (ReDoS). Fixed with linear patterns, input windows and a time budget.
+  3. git inheriting the server's credentials and config, which could have let anyone clone private repos the server can read. Fixed by isolating git's environment.
+- **Lesson:** builders test that their feature works; a reviewer tests how it breaks. Security tools need both.
+
+## D14. App-wide security headers
+
+- **Chosen:** a Content-Security-Policy, frame blocking, nosniff, referrer and permissions policies, set in `next.config.ts`.
+- **Trade-off:** scripts still need `'unsafe-inline'`. Nonces would force every page to render dynamically and lose static prerendering. That's acceptable for v1 because the app renders no user HTML.

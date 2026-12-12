@@ -64,8 +64,8 @@ All values live in `src/app/globals.css`. Names are a shared contract with the a
 
 ## Shared components
 
-`src/components/site/index.ts` exports `Nav`, `Footer`, `Button`, `ArrowIcon`, `Logo`, `LogoMark`, `AppFrame`, `NAV_LINKS` and `GITHUB_URL`. Props are documented at the top of each file. Nav and Footer use absolute links (`/#product`, `/#how-it-works`, `/#benchmark`), so they work from `/scan`.
+`src/components/site/index.ts` exports `Nav`, `Footer`, `Button`, `ArrowIcon`, `Logo`, `LogoMark`, `AppFrame`, `NAV_LINKS` and `GITHUB_URL`. Props are documented at the top of each file. Nav and Footer use absolute links (`/#product`, `/#how-it-works`, `/benchmark`), so they work from `/scan`.
 
 ## Honesty rules for copy
 
-Current features only: repo scan, the rule families plus secret detection, the 20-commit history hunt, score with explained deductions, three to fix first, plain-English blast radius, traced flows, local mode, open source, free. Verified patches, Fix PR and AI explanations appear only in the Roadmap section under a "Next" label. No customers, testimonials, logos or benchmark numbers. The sample repo `pinewood/notes-api` and its findings are illustrative.
+Current features only: repo scan, the rule families plus secret detection, the 20-commit history hunt, score with explained deductions, three to fix first, plain-English blast radius, traced flows, local mode, open source, free. Verified patches, Fix PR and AI explanations appear only in the Roadmap section under a "Next" label. No customers, testimonials or logos. Benchmark numbers appear only on `/benchmark`, copied from `docs/BENCHMARK.md`. The sample repo `pinewood/notes-api` and its findings are illustrative.

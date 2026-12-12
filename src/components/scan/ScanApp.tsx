@@ -187,6 +187,13 @@ export function ScanApp({ initialRepo, initialExample }: Props) {
     e.preventDefault();
     const raw = input.trim();
     const url = normalizeGitHubUrl(raw);
+    // Absolute folder paths are for local mode (SHIPCHECK_ALLOW_LOCAL=1); the server decides whether
+    // they are allowed. They are scanned in place, never put in the address bar, so a link can't start one.
+    if (!url && raw.startsWith("/")) {
+      setInputError(null);
+      void start(raw);
+      return;
+    }
     if (!url) {
       setInputError(
         raw ? "Enter a public GitHub repository URL, like https://github.com/owner/repo." : "Paste a GitHub repository URL to scan.",
@@ -364,15 +371,15 @@ function EmptyState({
           </li>
           <li>
             <strong>Injection</strong>
-            <span>SQL, NoSQL, shell commands and eval built from user input.</span>
+            <span>SQL, NoSQL, shell commands, eval, file paths and redirects built from user input.</span>
           </li>
           <li>
             <strong>Unsafe rendering</strong>
             <span>User input written into HTML without escaping.</span>
           </li>
           <li>
-            <strong>Auth and access</strong>
-            <span>API routes without an auth or ownership check.</span>
+            <strong>Auth and crypto</strong>
+            <span>JWTs signed with a hardcoded or fallback secret, and fast hashes used for passwords.</span>
           </li>
           <li>
             <strong>Risky configuration</strong>
@@ -401,10 +408,18 @@ function Progress({
   onCancel: () => void;
 }) {
   const current = stage === "done" ? STAGES.length : STAGES.findIndex((s) => s.id === stage);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // The form that had focus is gone; keep keyboard and screen reader users on the page, not on <body>.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) headingRef.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <div className={styles.progress}>
       <p className={styles.eyebrow}>Scanning</p>
-      <h1 className={styles.h1Small}>{displayName(target)}</h1>
+      <h1 className={styles.h1Small} ref={headingRef} tabIndex={-1}>
+        {displayName(target)}
+      </h1>
       <p className={styles.progressMeta}>
         <span className={styles.mono}>{target}</span>
       </p>
@@ -414,8 +429,9 @@ function Progress({
           <span className={styles.progressLabel} id="stage-list-label">
             Progress
           </span>
-          <span className={styles.elapsed} aria-label={`${elapsed} seconds elapsed`}>
+          <span className={styles.elapsed}>
             <span aria-hidden="true">{elapsed}s</span>
+            <span className={styles.srOnly}>{elapsed} seconds elapsed</span>
           </span>
         </div>
         <ol className={styles.stages} aria-labelledby="stage-list-label">

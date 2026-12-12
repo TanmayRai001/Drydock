@@ -105,6 +105,7 @@ function decodeJwtPayload(seg: string): Record<string, unknown> | null {
   }
 }
 
+const AWS_WINDOW = 2000;
 const AWS_SECRET_RE = /(?:^|[^A-Za-z0-9/+=])([A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])/g;
 
 /** A 40-char AWS secret key within a few lines of an access key id. */
@@ -113,7 +114,12 @@ function nearbyAwsSecret(text: string, index: number): string | null {
   let end = index;
   for (let i = 0; i < 5 && start > 0; i++) start = text.lastIndexOf("\n", start - 1);
   for (let i = 0; i < 6 && end !== -1 && end < text.length; i++) end = text.indexOf("\n", end + 1);
-  const win = text.slice(Math.max(0, start), end === -1 ? text.length : end);
+  // Never look further than a couple of thousand characters either way: on a file of very
+  // long lines, an unbounded window made this quadratic (one window per key id, each the
+  // whole line).
+  start = Math.max(0, start, index - AWS_WINDOW);
+  end = Math.min(end === -1 ? text.length : end, index + AWS_WINDOW);
+  const win = text.slice(start, end);
   AWS_SECRET_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = AWS_SECRET_RE.exec(win))) {
@@ -190,7 +196,9 @@ const PROVIDER_RULES: ProviderRule[] = [
   {
     provider: "supabase-service-role",
     label: "Supabase service_role key",
-    re: /\b(eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{16,})/g,
+    // The lookbehind (instead of \b) stops the engine from retrying at every "eyJ" inside one
+    // long base64url run, which made the old pattern quadratic (~60 s on a 512 KB file).
+    re: /(?<![A-Za-z0-9_-])(eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{16,})/g,
     severity: "critical",
     // Only service_role JWTs are secrets; anon keys are meant to ship to browsers.
     check: (_v, m) => {
@@ -287,6 +295,8 @@ export interface FindOptions {
   generic?: boolean;
   /** Use line-oriented NAME=value parsing for the generic rule. */
   bareAssignments?: boolean;
+  /** Generic hits kept per text (default MAX_GENERIC_PER_FILE). Redaction passes lift the cap. */
+  maxGeneric?: number;
 }
 
 /** All secrets in `text`, one per distinct value (first occurrence wins). */
@@ -342,9 +352,10 @@ export function findSecrets(text: string, opts: FindOptions = {}): SecretMatch[]
   if (opts.generic) {
     const lines = text.split("\n");
     let generic = 0;
+    const maxGeneric = opts.maxGeneric ?? MAX_GENERIC_PER_FILE;
     const consider = (name: string, value: string, lineNo: number, col: number) => {
       if (seen.has(value) || out.some((p) => [p.value, ...p.related].some((v) => value.includes(v) || v.includes(value)))) return;
-      if (generic >= MAX_GENERIC_PER_FILE || !genericCandidate(name, value)) return;
+      if (generic >= maxGeneric || !genericCandidate(name, value)) return;
       generic++;
       seen.add(value);
       provider.push({
@@ -500,6 +511,80 @@ export function scrubFinding(f: Finding, values: string[]): Finding {
   return f;
 }
 
+/**
+ * Every raw secret value in a file that a redaction pass should hide: provider matches, their
+ * related values, generic high-entropy assignments (no per-file cap) and sensitive .env values.
+ */
+export function secretValuesIn(content: string, kind: SourceFile["kind"]): string[] {
+  const matches = findSecrets(content, { generic: true, bareAssignments: kind !== "code", maxGeneric: Number.POSITIVE_INFINITY });
+  const values = matches.flatMap((m) => [m.value, ...m.related]);
+  if (kind === "env") {
+    const providerValues = matches.filter((m) => m.kind === "provider").map((m) => m.value);
+    for (const e of parseEnv(content)) if (e.value.length >= 8 && isSensitiveEnvEntry(e, providerValues)) values.push(e.value);
+  }
+  return [...new Set(values)];
+}
+
+/**
+ * Replaces `"lit"`, `'lit'` and `` `lit` `` with the quoted, redacted literal. Used for
+ * hardcoded secrets found by the code rules (JWT/session secrets): only quoted occurrences
+ * are masked, so a weak secret such as "secret" does not mangle every other word.
+ */
+export function redactQuoted(text: string, literals: Iterable<string>): string {
+  let out = text;
+  for (const lit of literals) {
+    if (!lit) continue;
+    for (const q of ['"', "'", "`"]) {
+      const quoted = q + lit + q;
+      if (out.includes(quoted)) out = out.split(quoted).join(q + redact(lit) + q);
+    }
+  }
+  return out;
+}
+
+/** Redacts `values`, quoted `literals` and any secret pattern found in `text` itself. */
+function scrubText(text: string, values: string[], literals: string[]): string {
+  const own = findSecrets(text, { generic: true, maxGeneric: Number.POSITIVE_INFINITY }).flatMap((m) => [m.value, ...m.related]);
+  const out = redactAll(text, own.length ? [...values, ...own] : values);
+  return literals.length ? redactQuoted(out, literals) : out;
+}
+
+/**
+ * Scan-wide last line of defence (D7). Detectors already redact what they report; this pass
+ * re-redacts every text field of every finding against the secrets of the file it points at
+ * and against any secret pattern inside the text itself, whichever detector produced it.
+ * Mutates and returns the findings.
+ */
+export function scrubFindings(findings: Finding[], files: SourceFile[], literalsByFile: Map<string, string[]> = new Map()): Finding[] {
+  const byPath = new Map(files.map((f) => [f.path, f]));
+  const cache = new Map<string, string[]>();
+  const valuesFor = (p: string): string[] => {
+    let v = cache.get(p);
+    if (!v) {
+      const file = byPath.get(p);
+      v = file ? secretValuesIn(file.content, file.kind) : [];
+      cache.set(p, v);
+    }
+    return v;
+  };
+  for (const f of findings) {
+    const values = valuesFor(f.file);
+    const lits = literalsByFile.get(f.file) ?? [];
+    f.title = scrubText(f.title, values, lits);
+    if (f.evidence) f.evidence = scrubText(f.evidence, values, lits);
+    for (const l of f.snippet) l.text = scrubText(l.text, values, lits);
+    if (f.flow) {
+      for (const s of f.flow) {
+        s.label = scrubText(s.label, values, lits);
+        s.code = scrubText(s.code, values, lits);
+      }
+    }
+    if (f.commit) f.commit.message = scrubText(f.commit.message, values, lits);
+    scrubFinding(f, values);
+  }
+  return findings;
+}
+
 // ---------------------------------------------------------------------------
 // Detector
 // ---------------------------------------------------------------------------
@@ -625,7 +710,9 @@ export function secretsForFile(file: SourceFile): Finding[] {
 export const detectSecrets: Detector = async (ctx) => {
   const tracked = await trackedPaths(ctx);
   const out: Finding[] = [];
-  for (const file of ctx.files) {
+  for (const [i, file] of ctx.files.entries()) {
+    // Matching is synchronous: give timers, aborts and other requests a turn now and then.
+    if (i % 50 === 49) await new Promise<void>((resolve) => setImmediate(resolve));
     // An untracked env file in a local checkout is where secrets belong, not a leak.
     if (tracked && file.kind === "env" && !tracked.has(file.path)) continue;
     out.push(...secretsForFile(file));

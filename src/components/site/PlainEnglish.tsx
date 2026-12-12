@@ -46,7 +46,7 @@ export function PlainEnglish() {
               Shipcheck
             </h3>
             <div className={styles.findingHead}>
-              <span className={styles.chip}>Critical</span>
+              <span className={styles.chip}>High</span>
               <code className={styles.path}>src/routes/notes.ts:41</code>
             </div>
             <p className={styles.blast}>

@@ -46,29 +46,36 @@ function parseArgs(argv: string[]): Args {
   return { target, json, depth, maxFiles };
 }
 
+/**
+ * Text from a scanned repository (file names, code in evidence, commit subjects) can contain
+ * terminal escape sequences that recolour, retitle or even write to the clipboard of the
+ * terminal printing them. Replace every control character before printing.
+ */
+const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "\ufffd");
+
 const tty = process.stdout.isTTY;
 const paint = (code: string, s: string) => (tty ? `\u001b[${code}m${s}\u001b[0m` : s);
 const SEV_COLOR: Record<Severity, string> = { critical: "1;31", high: "31", medium: "33", low: "36" };
 const sevTag = (s: Severity) => paint(SEV_COLOR[s], s.toUpperCase().padEnd(8));
 
 function findingLine(f: Finding): string {
-  const loc = `${f.file}:${f.line}`;
-  const extra = [f.inTestCode ? "test/example, not scored" : "", f.confidence === "medium" ? "medium confidence" : "", f.commit ? `commit ${f.commit.sha} ${f.commit.date.slice(0, 10)}` : ""]
+  const loc = clean(`${f.file}:${f.line}`);
+  const extra = [f.inTestCode ? "test/example, not scored" : "", f.confidence === "medium" ? "medium confidence" : "", f.commit ? clean(`commit ${f.commit.sha} ${f.commit.date.slice(0, 10)}`) : ""]
     .filter(Boolean)
     .join(", ");
-  return `${sevTag(f.severity)} ${f.title}\n           ${paint("2", loc)}${extra ? paint("2", `  (${extra})`) : ""}${f.evidence ? `\n           ${paint("2", f.evidence)}` : ""}`;
+  return `${sevTag(f.severity)} ${clean(f.title)}\n           ${paint("2", loc)}${extra ? paint("2", `  (${extra})`) : ""}${f.evidence ? `\n           ${paint("2", clean(f.evidence))}` : ""}`;
 }
 
 function printSummary(r: ScanResult): void {
   const c = r.counts;
   console.log("");
-  console.log(paint("1", `Shipcheck: ${r.target}`) + (r.commit ? paint("2", ` @ ${r.commit.slice(0, 7)}`) : ""));
+  console.log(paint("1", `Shipcheck: ${clean(r.target)}`) + (r.commit ? paint("2", ` @ ${r.commit.slice(0, 7)}`) : ""));
   console.log(`Score ${paint("1", String(r.score))}/100  grade ${paint("1", r.grade)}`);
   console.log(`Findings: ${c.critical} critical, ${c.high} high, ${c.medium} medium, ${c.low} low`);
   console.log(paint("2", `Files scanned ${r.stats.filesScanned}, skipped ${r.stats.filesSkipped}, commits ${r.stats.commitsScanned}, ${(r.stats.durationMs / 1000).toFixed(1)}s`));
   if (r.deductions.length > 0) {
     console.log("\nScore deductions:");
-    for (const d of r.deductions) console.log(`  -${String(d.points).padStart(5)}  ${d.title} (${d.count})`);
+    for (const d of r.deductions) console.log(`  -${String(d.points).padStart(5)}  ${clean(d.title)} (${d.count})`);
   }
   const byId = new Map(r.findings.map((f) => [f.id, f]));
   if (r.topIds.length > 0) {
@@ -89,7 +96,7 @@ function printSummary(r: ScanResult): void {
   }
   if (r.notes.length > 0) {
     console.log("\nNotes:");
-    for (const n of r.notes) console.log(`  - ${n}`);
+    for (const n of r.notes) console.log(`  - ${clean(n)}`);
   }
   console.log("");
 }

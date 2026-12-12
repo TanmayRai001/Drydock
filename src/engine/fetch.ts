@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { lstat, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { GITHUB_URL_HINT as HINT, parseGitHubUrl } from "./github-url";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -40,117 +41,54 @@ export class ShipcheckError extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// URL validation
+// URL validation lives in ./github-url (pure, so the browser form can use it too)
 // ---------------------------------------------------------------------------
 
-export interface ParsedRepo {
-  owner: string;
-  repo: string;
-  /** Always https://github.com/<owner>/<repo>.git */
-  cloneUrl: string;
-  /** Canonical web URL, https://github.com/<owner>/<repo> */
-  webUrl: string;
-}
-
-export type ParseResult = ({ ok: true } & ParsedRepo) | { ok: false; message: string };
-
-// GitHub usernames: alphanumerics and single hyphens, no leading/trailing hyphen, 1-39 chars.
-const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
-// Branch names in a /tree/<branch> suffix. We only validate and drop them.
-const BRANCH_RE = /^[A-Za-z0-9._\/-]{1,255}$/;
-
-const HINT = "Paste a public GitHub repository link like https://github.com/owner/repo.";
-
-function fail(message: string): ParseResult {
-  return { ok: false, message };
-}
-
-/**
- * Accepts only https://github.com/<owner>/<repo>, optionally followed by `.git`,
- * a trailing slash, or a `/tree/<branch>` path (normalised away).
- */
-export function parseGitHubUrl(input: string): ParseResult {
-  if (typeof input !== "string") return fail(HINT);
-  const s = input.trim();
-  if (!s) return fail(HINT);
-  if (s.length > 400) return fail("That link is too long to be a GitHub repository URL.");
-  // Any whitespace or control character inside the URL is suspicious.
-  if (/[\s\u0000-\u001f\u007f]/.test(s)) return fail("The link contains spaces or invisible characters. " + HINT);
-
-  const lower = s.toLowerCase();
-  if (lower.startsWith("http://")) return fail("Only https:// links are accepted. " + HINT);
-  if (lower.startsWith("git@") || lower.startsWith("ssh://") || lower.startsWith("git://")) {
-    return fail("SSH and git:// links are not supported. " + HINT);
-  }
-  if (lower.startsWith("file:") || s.startsWith("/") || s.startsWith(".") || s.startsWith("~")) {
-    return fail("Local paths are not accepted here. " + HINT);
-  }
-  if (!lower.startsWith("https://")) return fail(HINT);
-
-  const rest = s.slice("https://".length);
-  // Characters that enable credential smuggling, ports, queries, fragments or encoding tricks.
-  if (rest.includes("@")) return fail("Links with a username or password are not accepted. " + HINT);
-  if (/[?#]/.test(rest)) return fail("Remove the ?query or #fragment from the link. " + HINT);
-  if (/[%\\]/.test(rest)) return fail("The link contains encoded or unusual characters. " + HINT);
-
-  const slash = rest.indexOf("/");
-  const host = (slash === -1 ? rest : rest.slice(0, slash)).toLowerCase();
-  if (host.includes(":")) return fail("Links with a port number are not accepted. " + HINT);
-  if (host !== "github.com") return fail("Only github.com repositories can be scanned. " + HINT);
-  if (slash === -1) return fail(HINT);
-
-  let pathPart = rest.slice(slash + 1);
-  if (pathPart.endsWith("/")) pathPart = pathPart.slice(0, -1);
-  const segs = pathPart.split("/");
-  if (segs.length < 2) return fail("The link needs both an owner and a repository name. " + HINT);
-
-  const owner = segs[0];
-  let repo = segs[1];
-  const tail = segs.slice(2);
-  if (tail.length > 0) {
-    // Only /tree/<branch...> is tolerated after owner/repo.
-    if (tail[0] !== "tree" || tail.length < 2) return fail("Link to the repository itself, not a file or page inside it. " + HINT);
-    const branch = tail.slice(1).join("/");
-    if (!BRANCH_RE.test(branch) || tail.slice(1).some((p) => p === "" || p === "." || p === "..")) {
-      return fail("That branch name looks invalid. " + HINT);
-    }
-  }
-  if (repo.toLowerCase().endsWith(".git")) repo = repo.slice(0, -4);
-
-  if (!OWNER_RE.test(owner)) return fail("That GitHub owner name is not valid. " + HINT);
-  if (!REPO_RE.test(repo) || repo === "." || repo === "..") return fail("That repository name is not valid. " + HINT);
-
-  return {
-    ok: true,
-    owner,
-    repo,
-    cloneUrl: `https://github.com/${owner}/${repo}.git`,
-    webUrl: `https://github.com/${owner}/${repo}`,
-  };
-}
+export { parseGitHubUrl, type ParsedRepo, type ParseResult } from "./github-url";
 
 // ---------------------------------------------------------------------------
 // Running git safely
 // ---------------------------------------------------------------------------
 
+const DEV_NULL = process.platform === "win32" ? "NUL" : "/dev/null";
+
 /** Config flags passed to every git invocation. Repos cannot override `-c` values. */
 export const SAFE_GIT_CONFIG: string[] = [
   "-c", "core.symlinks=false",
+  // Only https may be used, whatever an insteadOf rule or remote helper would prefer.
+  "-c", "protocol.allow=never",
+  "-c", "protocol.https.allow=always",
   "-c", "protocol.file.allow=never",
   "-c", "protocol.ext.allow=never",
-  "-c", "core.hooksPath=/dev/null",
+  // Never send the host's credentials: a credential helper or an extra auth header would let
+  // anyone use the scanner to read private repositories the host machine can access.
+  "-c", "credential.helper=",
+  "-c", "http.extraHeader=",
+  "-c", `core.hooksPath=${DEV_NULL}`,
   "-c", "submodule.recurse=false",
   "-c", "core.fsmonitor=false",
   "-c", "core.quotepath=off",
 ];
 
-// Variables that would redirect git to a different repository or config.
-const STRIP_ENV = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_EXTERNAL_DIFF", "GIT_SSH", "GIT_SSH_COMMAND", "GIT_PAGER", "GIT_EDITOR"];
+/**
+ * Environment variables git may see. Everything else (API keys, tokens, GIT_* overrides that
+ * would redirect git to another repository, config, ssh command or pager) is dropped.
+ */
+const ENV_ALLOW = new Set([
+  "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE",
+  "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
+  "SSL_CERT_FILE", "SSL_CERT_DIR", "GIT_SSL_CAINFO", "GIT_SSL_CAPATH", "CURL_CA_BUNDLE", "GIT_EXEC_PATH",
+]);
 
-function gitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const k of STRIP_ENV) delete env[k];
+function gitEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    // Case-insensitive: Windows spells it "Path", proxies are often lower-case.
+    if (v !== undefined && ENV_ALLOW.has(k.toUpperCase())) env[k] = v;
+  }
+  // Ignore the host's global and system git config (credential helpers, insteadOf rewrites
+  // to ssh, aliases). Proxies still work through the environment variables above.
+  env.GIT_CONFIG_GLOBAL = DEV_NULL;
   env.GIT_TERMINAL_PROMPT = "0";
   env.GIT_LFS_SKIP_SMUDGE = "1";
   env.GIT_CONFIG_NOSYSTEM = "1";
@@ -205,7 +143,7 @@ export function runGit(args: string[], opts: RunGitOptions = {}): Promise<RunGit
     if (signal?.aborted) return reject(new ShipcheckError("aborted", "The scan was cancelled."));
     const child = spawn("git", [...SAFE_GIT_CONFIG, ...args], {
       cwd,
-      env: gitEnv(),
+      env: gitEnv() as NodeJS.ProcessEnv,
       stdio: ["pipe", "pipe", "pipe"],
       // Own process group, so a kill reaches git's helper processes too.
       detached: true,

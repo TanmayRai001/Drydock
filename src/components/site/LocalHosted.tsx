@@ -48,8 +48,8 @@ export function LocalHosted() {
             <pre className={styles.term} aria-hidden="true">
               <code>
                 <span className={styles.prompt}>~/shipcheck $</span> npm install{"\n"}
-                <span className={styles.prompt}>~/shipcheck $</span> npm run dev{"\n"}
-                <span className={styles.ok}>ready</span> on http://localhost:3000
+                <span className={styles.prompt}>~/shipcheck $</span> npm run scan -- ~/code/my-app{"\n"}
+                <span className={styles.ok}>Score 42/100</span>  grade D
               </code>
             </pre>
             <ul role="list" className={styles.list}>

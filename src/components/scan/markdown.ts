@@ -1,9 +1,22 @@
 import { SEVERITY_ORDER, type Finding, type ScanResult } from "@/engine/types";
-import { SEVERITY_LABEL, formatDate, formatDuration, repoName, ruleText, scoredCounts, shortSha, sortFindings } from "./lib";
+import { GITHUB_REPO_URL, SEVERITY_LABEL, formatDate, formatDuration, repoName, ruleText, scoredCounts, shortSha, sortFindings } from "./lib";
 
 /** Escape characters that would change meaning in inline Markdown. */
 function md(text: string): string {
   return text.replace(/([\\`*_[\]<>|#])/g, "\\$1").replace(/\r?\n/g, " ");
+}
+
+/**
+ * Inline code that cannot be broken out of: file names come from the scanned repository and
+ * may contain backticks (legal in git paths), which would otherwise end the code span and let
+ * the rest render as Markdown (links, images) wherever the report is pasted.
+ */
+function inlineCode(text: string): string {
+  const t = text.replace(/\r?\n/g, " ");
+  const longest = Math.max(0, ...Array.from(t.matchAll(/`+/g), (m) => m[0].length));
+  const ticks = "`".repeat(longest + 1);
+  const pad = t.startsWith("`") || t.endsWith("`") ? " " : "";
+  return `${ticks}${pad}${t}${pad}${ticks}`;
 }
 
 /** A fence longer than any backtick run inside the code, so snippets can't break out. */
@@ -27,13 +40,13 @@ function findingBlock(f: Finding): string {
   const tags = [SEVERITY_LABEL[f.severity], f.confidence === "medium" ? "Needs review" : null, f.inTestCode ? "Test code" : null]
     .filter(Boolean)
     .join(" · ");
-  out.push(`### ${md(f.title)}`, "", `**${tags}** · \`${f.file}:${f.line}\``, "");
+  out.push(`### ${md(f.title)}`, "", `**${tags}** · ${inlineCode(`${f.file}:${f.line}`)}`, "");
   out.push(`**What could happen:** ${md(t.blastRadius)}`, "");
   out.push(`**Why this is unsafe:** ${md(t.why)}`, "");
   out.push(`**How to fix:** ${md(t.fix)}`, "");
   if (f.commit) {
     out.push(
-      `**Found in git history:** commit \`${shortSha(f.commit.sha)}\` · ${formatDate(f.commit.date)} · ${md(f.commit.message)}`,
+      `**Found in git history:** commit ${inlineCode(shortSha(f.commit.sha))} · ${md(formatDate(f.commit.date))} · ${md(f.commit.message)}`,
       "",
       "Deleted later, still readable in git history — rotate this key.",
       "",
@@ -49,11 +62,11 @@ function findingBlock(f: Finding): string {
     out.push("**Attack path** (traced inside one function):", "");
     f.flow.forEach((s, i) => {
       const kind = s.kind === "source" ? "Source" : s.kind === "sink" ? "Sink" : "Step";
-      out.push(`${i + 1}. ${kind}: ${md(s.label)} (line ${s.line}) — \`${s.code.replace(/`/g, "'")}\``);
+      out.push(`${i + 1}. ${kind}: ${md(s.label)} (line ${s.line}) — ${inlineCode(s.code)}`);
     });
     out.push("");
   }
-  if (f.evidence) out.push(`Evidence: \`${f.evidence.replace(/`/g, "'")}\``, "");
+  if (f.evidence) out.push(`Evidence: ${inlineCode(f.evidence)}`, "");
   if (t.cwe) out.push(`<sub>${md(t.cwe)}</sub>`, "");
   return out.join("\n");
 }
@@ -68,8 +81,8 @@ export function buildMarkdown(result: ScanResult, label?: string): string {
   lines.push(`# Shipcheck report: ${md(name)}`, "");
   if (label) lines.push(`_${md(label)}_`, "");
   lines.push(
-    `- Repository: ${result.target}`,
-    ...(result.commit ? [`- Commit: \`${shortSha(result.commit)}\``] : []),
+    `- Repository: ${GITHUB_REPO_URL.test(result.target) ? result.target : inlineCode(result.target)}`,
+    ...(result.commit ? [`- Commit: ${inlineCode(shortSha(result.commit))}`] : []),
     `- Score: **${result.score}/100 (grade ${result.grade})**`,
     `- Scanned ${result.stats.filesScanned} files (${result.stats.filesSkipped} skipped) and ${result.stats.commitsScanned} commits in ${formatDuration(result.stats.durationMs)}`,
     "",
@@ -94,7 +107,7 @@ export function buildMarkdown(result: ScanResult, label?: string): string {
   const top = result.topIds.map((id) => byId.get(id)).filter((f): f is Finding => Boolean(f));
   if (top.length) {
     lines.push("## Fix these first", "");
-    top.forEach((f, i) => lines.push(`${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — \`${f.file}:${f.line}\``));
+    top.forEach((f, i) => lines.push(`${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — ${inlineCode(`${f.file}:${f.line}`)}`));
     lines.push("");
   }
 

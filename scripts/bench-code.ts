@@ -5,7 +5,7 @@
  *
  * Reads files only; never executes or installs anything from the scanned directory.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { analyzeCode } from "../src/engine/detectors/code";
 import type { SourceFile } from "../src/engine/types";
@@ -20,7 +20,8 @@ function walk(root: string): SourceFile[] {
     for (const name of readdirSync(dir)) {
       if (SKIP_DIRS.has(name)) continue;
       const abs = join(dir, name);
-      const st = statSync(abs, { throwIfNoEntry: false });
+      // lstat: never follow a symlink out of the scanned folder (same rule as the engine).
+      const st = lstatSync(abs, { throwIfNoEntry: false });
       if (!st) continue;
       if (st.isDirectory()) visit(abs);
       else if (st.isFile() && CODE.test(name) && !name.endsWith(".d.ts")) {
