@@ -110,4 +110,8 @@ export interface ScanOptions {
   historyDepth?: number;
   maxFiles?: number;
   signal?: AbortSignal;
+  /** Called as the scan moves through its stages, so the UI can show real progress. */
+  onProgress?: (stage: ScanStage, detail?: string) => void;
 }
+
+export type ScanStage = "validate" | "clone" | "files" | "secrets" | "history" | "code" | "score" | "done";
