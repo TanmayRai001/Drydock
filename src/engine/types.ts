@@ -34,6 +34,52 @@ export interface Finding {
   /** Findings in tests, fixtures or examples are shown but not scored. */
   inTestCode: boolean;
   confidence: "high" | "medium";
+  /**
+   * The enclosing function (or a window of lines) captured at scan time so fixes can be
+   * drafted after the clone is deleted. Secrets already redacted. Capped at ~6 KB.
+   */
+  context?: CodeContext;
+  /** A proposed patch. Present only when one was generated; check `verification.verified`. */
+  patch?: Patch;
+  /** Ready-to-paste prompt for the user's own AI coding tool. */
+  fixPrompt?: string;
+}
+
+export interface CodeContext {
+  startLine: number;
+  endLine: number;
+  code: string;
+}
+
+export interface PatchVerification {
+  /** The patched file still parses. */
+  parses: boolean;
+  /** Re-running the same rule on the patched code no longer reports this finding. */
+  findingGone: boolean;
+  /** Findings (any rule) the patch introduced that were not there before. */
+  newFindings: number;
+  /** True only when parses && findingGone && newFindings === 0. Only verified patches are shown as fixes. */
+  verified: boolean;
+  note?: string;
+}
+
+export interface Patch {
+  findingId: string;
+  file: string;
+  /** Who wrote it: a deterministic rule template, or an AI provider (then re-verified). */
+  source: "rule" | "ai";
+  /** 1-based inclusive range of the original region that `before` covers. */
+  startLine: number;
+  endLine: number;
+  before: string;
+  after: string;
+  /** Unified diff of before -> after with the file path in the header. */
+  diff: string;
+  /** One or two sentences on what the patch changes, plain English. */
+  summary: string;
+  /** Things the developer must still do (e.g. "Rotate the key", "Set JWT_SECRET in your host"). */
+  followUps: string[];
+  verification: PatchVerification;
 }
 
 export interface ScoreDeduction {
