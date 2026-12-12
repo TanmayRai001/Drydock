@@ -1,0 +1,24 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: var(--r-1);
+}
+
+.mark {
+  flex: none;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+a.logo:hover .mark {
+  transform: rotate(-6deg);
+}
+
+.word {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-snug);
+}

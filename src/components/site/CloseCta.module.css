@@ -1,0 +1,113 @@
+.close {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: calc(100svh - 120px);
+  padding-block: calc(var(--nav-h) + var(--s-6)) var(--s-9);
+  border-top: 1px solid var(--line-soft);
+}
+
+.inner {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--s-7) var(--s-8);
+  align-items: end;
+}
+
+.title {
+  font-size: var(--text-display);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 12em;
+}
+
+.form {
+  width: 100%;
+  padding-bottom: 10px;
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--s-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.row {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--s-4);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  transition: border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
+}
+
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.input:hover {
+  border-color: #4a514c;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: transparent;
+  background: var(--surface);
+}
+
+.hint {
+  margin-top: var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.hintLink {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.hintLink:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 1080px) {
+  .inner {
+    grid-template-columns: 1fr;
+  }
+  .form {
+    max-width: 640px;
+  }
+}
+
+@media (max-width: 560px) {
+  .close {
+    min-height: auto;
+    padding-block: var(--s-9);
+  }
+  .row {
+    flex-direction: column;
+  }
+  .title {
+    font-size: clamp(2.25rem, 1rem + 6vw, 3rem);
+  }
+}

@@ -2,6 +2,8 @@
   Shipcheck design tokens — the shared contract.
   Values may be tuned; variable NAMES are a contract between the landing page and the app UI.
   Dark only. No violet anywhere. Radius scale is sharp (developer tool).
+  New tokens may be added below existing ones; never rename or remove one.
+  Rationale for every value lives in docs/DESIGN.md.
 */
 :root {
   color-scheme: dark;
@@ -17,7 +19,7 @@
   /* Ink */
   --ink: #edeee9;
   --ink-2: #b6bab3;
-  --muted: #858b84;
+  --muted: #858b84; /* 5.1:1 on --surface, 5.7:1 on --bg: the floor for body text */
 
   /* Brand accent: signal chartreuse, used sparingly (primary action, focus, "verified") */
   --accent: #c8f169;
@@ -77,12 +79,33 @@
   --dur-1: 120ms;
   --dur-2: 220ms;
   --dur-3: 420ms;
+
+  /* ---- Added tokens (landing + shared shell) ---- */
+  --nav-h: 64px;
+  --line-soft: #1c201e; /* hairlines inside surfaces */
+  --sev-critical-soft: rgb(255 95 87 / 0.12);
+  --sev-high-soft: rgb(255 154 77 / 0.12);
+  --sev-medium-soft: rgb(240 199 94 / 0.12);
+  --sev-low-soft: rgb(143 166 188 / 0.14);
+  --leading-tight: 1.04;
+  --leading-snug: 1.25;
+  --leading-body: 1.6;
+  --tracking-tight: -0.035em;
+  --tracking-snug: -0.02em;
+  --shadow-frame: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 40px 80px -32px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(0 0 0 / 0.4);
+  --tap: 44px;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--nav-h) + var(--s-4));
 }
 
 html,
@@ -92,16 +115,172 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+body {
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  font-feature-settings: "ss01" on, "cv11" on;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul[role="list"],
+ol[role="list"] {
+  list-style: none;
+  padding: 0;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
 }
 
 a {
   color: inherit;
 }
 
+::selection {
+  background: rgb(200 241 105 / 0.28);
+  color: var(--ink);
+}
+
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* ---- Shared utilities (usable by the app UI too) ---- */
+
+/* One content wrap: equal left/right edges everywhere */
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--s-2);
+  left: var(--s-2);
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--s-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  border-radius: var(--r-2);
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--s-4)));
+}
+
+.skip-link:focus-visible,
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Underline that draws in on hover (links in running text and footers) */
+.link-draw {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size var(--dur-2) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.link-draw:hover,
+.link-draw:focus-visible {
+  background-size: 100% 1px;
+}
+
+/* One-time entrance on load: add data-enter and an optional --d (stagger index, 80ms steps).
+   Transform + opacity only. Under reduced motion the element simply renders. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] {
+    animation: enter 560ms var(--ease) both;
+    animation-delay: calc(var(--d, 0) * 80ms + 60ms);
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

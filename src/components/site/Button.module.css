@@ -1,0 +1,109 @@
+.button {
+  --b-bg: transparent;
+  --b-ink: var(--ink);
+  --b-line: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: var(--tap);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--b-line);
+  border-radius: var(--r-2);
+  background: var(--b-bg);
+  color: var(--b-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--dur-1) var(--ease),
+    background-color var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.lg {
+  height: 48px;
+  padding: 0 var(--s-5);
+  font-size: var(--text-base);
+}
+
+.primary {
+  --b-bg: var(--accent);
+  --b-ink: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.35) inset, 0 0 0 0 rgb(200 241 105 / 0);
+}
+
+.secondary {
+  --b-bg: rgb(255 255 255 / 0.02);
+  --b-line: var(--line-strong);
+}
+
+.ghost {
+  --b-ink: var(--ink-2);
+  padding-inline: var(--s-3);
+}
+
+.icon {
+  display: inline-flex;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+/* Hover: the button steps up; the arrow nudges. Press: it settles back and compresses. */
+@media (hover: hover) {
+  .button:hover {
+    transform: translateY(-1px);
+  }
+  .button:hover .icon {
+    transform: translateX(2px);
+  }
+  .primary:hover {
+    --b-bg: #d4f683;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.4) inset, 0 6px 20px -8px rgb(200 241 105 / 0.45);
+  }
+  .secondary:hover {
+    --b-bg: var(--surface);
+    --b-line: #4a514c;
+  }
+  .ghost:hover {
+    --b-ink: var(--ink);
+    --b-bg: var(--surface);
+  }
+}
+
+.button:active {
+  transform: translateY(0) scale(0.98);
+  transition-duration: 60ms;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-height: var(--tap);
+  }
+}
+
+@media (max-width: 560px) {
+  .fullOnPhone {
+    display: flex;
+    width: 100%;
+    min-height: var(--tap);
+  }
+}
