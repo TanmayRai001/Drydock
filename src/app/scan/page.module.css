@@ -1,0 +1,59 @@
+.main {
+  min-height: calc(100vh - var(--nav-h, 64px));
+  padding-block: var(--s-8) var(--s-9);
+  overflow-x: clip;
+}
+
+.fallback {
+  min-height: 60vh;
+}
+
+@media (max-width: 720px) {
+  .main {
+    padding-block: var(--s-6) var(--s-8);
+  }
+}
+
+.crash {
+  max-width: 560px;
+  padding: var(--s-6);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--surface);
+}
+
+.crash h1 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--text-xl);
+}
+
+.crash h1:focus {
+  outline: none;
+}
+
+.crash p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.crashActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+}
+
+.crashActions button,
+.crashActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}

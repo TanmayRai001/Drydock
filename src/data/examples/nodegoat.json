@@ -1,0 +1,594 @@
+{
+  "target": "https://github.com/OWASP/NodeGoat",
+  "commit": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+  "score": 4,
+  "grade": "F",
+  "deductions": [
+    {
+      "ruleId": "inject.code",
+      "title": "Code injection (eval)",
+      "count": 3,
+      "points": 45
+    },
+    {
+      "ruleId": "secret.hardcoded",
+      "title": "Hardcoded secret",
+      "count": 3,
+      "points": 29
+    },
+    {
+      "ruleId": "inject.nosql",
+      "title": "NoSQL (MongoDB) injection",
+      "count": 1,
+      "points": 12
+    },
+    {
+      "ruleId": "config.insecure-session",
+      "title": "Insecure session setup",
+      "count": 1,
+      "points": 5
+    },
+    {
+      "ruleId": "redirect.open",
+      "title": "Open redirect",
+      "count": 1,
+      "points": 5
+    }
+  ],
+  "counts": {
+    "critical": 4,
+    "high": 1,
+    "medium": 4,
+    "low": 0
+  },
+  "topIds": [
+    "560c3d7fad0f",
+    "ad0b0bacd70e",
+    "b73ac4998770"
+  ],
+  "findings": [
+    {
+      "id": "560c3d7fad0f",
+      "ruleId": "inject.code",
+      "severity": "critical",
+      "title": "eval() runs req.body.preTax as code",
+      "file": "app/routes/contributions.js",
+      "line": 32,
+      "snippet": [
+        {
+          "n": 29,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 30,
+          "text": "        /*jslint evil: true */",
+          "hit": false
+        },
+        {
+          "n": 31,
+          "text": "        // Insecure use of eval() to parse inputs",
+          "hit": false
+        },
+        {
+          "n": 32,
+          "text": "        const preTax = eval(req.body.preTax);",
+          "hit": true
+        },
+        {
+          "n": 33,
+          "text": "        const afterTax = eval(req.body.afterTax);",
+          "hit": false
+        },
+        {
+          "n": 34,
+          "text": "        const roth = eval(req.body.roth);",
+          "hit": false
+        },
+        {
+          "n": 35,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "eval(req.body.preTax)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.body.preTax",
+          "line": 32,
+          "code": "const preTax = eval(req.body.preTax);"
+        },
+        {
+          "kind": "sink",
+          "label": "eval()",
+          "line": 32,
+          "code": "const preTax = eval(req.body.preTax);"
+        }
+      ]
+    },
+    {
+      "id": "ad0b0bacd70e",
+      "ruleId": "inject.code",
+      "severity": "critical",
+      "title": "eval() runs req.body.afterTax as code",
+      "file": "app/routes/contributions.js",
+      "line": 33,
+      "snippet": [
+        {
+          "n": 30,
+          "text": "        /*jslint evil: true */",
+          "hit": false
+        },
+        {
+          "n": 31,
+          "text": "        // Insecure use of eval() to parse inputs",
+          "hit": false
+        },
+        {
+          "n": 32,
+          "text": "        const preTax = eval(req.body.preTax);",
+          "hit": false
+        },
+        {
+          "n": 33,
+          "text": "        const afterTax = eval(req.body.afterTax);",
+          "hit": true
+        },
+        {
+          "n": 34,
+          "text": "        const roth = eval(req.body.roth);",
+          "hit": false
+        },
+        {
+          "n": 35,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 36,
+          "text": "        /*",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "eval(req.body.afterTax)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.body.afterTax",
+          "line": 33,
+          "code": "const afterTax = eval(req.body.afterTax);"
+        },
+        {
+          "kind": "sink",
+          "label": "eval()",
+          "line": 33,
+          "code": "const afterTax = eval(req.body.afterTax);"
+        }
+      ]
+    },
+    {
+      "id": "74f1f74024c0",
+      "ruleId": "inject.code",
+      "severity": "critical",
+      "title": "eval() runs req.body.roth as code",
+      "file": "app/routes/contributions.js",
+      "line": 34,
+      "snippet": [
+        {
+          "n": 31,
+          "text": "        // Insecure use of eval() to parse inputs",
+          "hit": false
+        },
+        {
+          "n": 32,
+          "text": "        const preTax = eval(req.body.preTax);",
+          "hit": false
+        },
+        {
+          "n": 33,
+          "text": "        const afterTax = eval(req.body.afterTax);",
+          "hit": false
+        },
+        {
+          "n": 34,
+          "text": "        const roth = eval(req.body.roth);",
+          "hit": true
+        },
+        {
+          "n": 35,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 36,
+          "text": "        /*",
+          "hit": false
+        },
+        {
+          "n": 37,
+          "text": "        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "eval(req.body.roth)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.body.roth",
+          "line": 34,
+          "code": "const roth = eval(req.body.roth);"
+        },
+        {
+          "kind": "sink",
+          "label": "eval()",
+          "line": 34,
+          "code": "const roth = eval(req.body.roth);"
+        }
+      ]
+    },
+    {
+      "id": "b73ac4998770",
+      "ruleId": "secret.hardcoded",
+      "severity": "critical",
+      "title": "RSA private key in a committed key file",
+      "file": "artifacts/cert/server.key",
+      "line": 1,
+      "snippet": [
+        {
+          "n": 1,
+          "text": "-----BEGIN RSA PRIVATE KEY-----",
+          "hit": true
+        },
+        {
+          "n": 2,
+          "text": "MIIC••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 3,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 4,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 5,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 6,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 7,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 8,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 9,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 10,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 11,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 12,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 13,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 14,
+          "text": "••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 15,
+          "text": "-----END RSA PRIVATE KEY-----",
+          "hit": false
+        },
+        {
+          "n": 16,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "evidence": "-----BEGIN RSA PRIVATE KEY----- (816 characters of key material, redacted)",
+      "inTestCode": false,
+      "confidence": "high"
+    },
+    {
+      "id": "3f28bcb83ca1",
+      "ruleId": "inject.nosql",
+      "severity": "high",
+      "title": "MongoDB $where code built by inserting threshold",
+      "file": "app/data/allocations-dao.js",
+      "line": 78,
+      "snippet": [
+        {
+          "n": 75,
+          "text": "                throw `The user supplied threshold: ${parsedThreshold} was not valid.`;",
+          "hit": false
+        },
+        {
+          "n": 76,
+          "text": "                */",
+          "hit": false
+        },
+        {
+          "n": 77,
+          "text": "                return {",
+          "hit": false
+        },
+        {
+          "n": 78,
+          "text": "                    $where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`",
+          "hit": true
+        },
+        {
+          "n": 79,
+          "text": "                };",
+          "hit": false
+        },
+        {
+          "n": 80,
+          "text": "            }",
+          "hit": false
+        },
+        {
+          "n": 81,
+          "text": "            return {",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "medium",
+      "evidence": "$where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`"
+    },
+    {
+      "id": "14a424109920",
+      "ruleId": "redirect.open",
+      "severity": "medium",
+      "title": "Redirect target taken from req.query.url",
+      "file": "app/routes/index.js",
+      "line": 72,
+      "snippet": [
+        {
+          "n": 69,
+          "text": "    // Handle redirect for learning resources link",
+          "hit": false
+        },
+        {
+          "n": 70,
+          "text": "    app.get(\"/learn\", isLoggedIn, (req, res) => {",
+          "hit": false
+        },
+        {
+          "n": 71,
+          "text": "        // Insecure way to handle redirects by taking redirect url from query string",
+          "hit": false
+        },
+        {
+          "n": 72,
+          "text": "        return res.redirect(req.query.url);",
+          "hit": true
+        },
+        {
+          "n": 73,
+          "text": "    });",
+          "hit": false
+        },
+        {
+          "n": 74,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 75,
+          "text": "    // Research Page",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "res.redirect(req.query.url)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.query.url",
+          "line": 72,
+          "code": "return res.redirect(req.query.url);"
+        },
+        {
+          "kind": "sink",
+          "label": "res.redirect(…)",
+          "line": 72,
+          "code": "return res.redirect(req.query.url);"
+        }
+      ]
+    },
+    {
+      "id": "242703a1a723",
+      "ruleId": "secret.hardcoded",
+      "severity": "medium",
+      "title": "Possible hardcoded secret in source code",
+      "file": "config/env/development.js",
+      "line": 6,
+      "snippet": [
+        {
+          "n": 3,
+          "text": "   zapHostName: \"192.168.56.20\",",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "   zapPort: \"8080\",",
+          "hit": false
+        },
+        {
+          "n": 5,
+          "text": "   // Required from Zap 2.4.1. This key is set in Zap Options -> API _Api Key.",
+          "hit": false
+        },
+        {
+          "n": 6,
+          "text": "   zapApiKey: \"v9dn••••••••••••••••\",",
+          "hit": true
+        },
+        {
+          "n": 7,
+          "text": "   // Required if debugging security regression tests.",
+          "hit": false
+        },
+        {
+          "n": 8,
+          "text": "   zapApiFeedbackSpeed: 5000, // Milliseconds.",
+          "hit": false
+        },
+        {
+          "n": 9,
+          "text": "   environmentalScripts: [",
+          "hit": false
+        }
+      ],
+      "evidence": "zapApiKey = \"v9dn••••••••••••••••\" (random-looking, 4.1 bits/char)",
+      "inTestCode": false,
+      "confidence": "medium"
+    },
+    {
+      "id": "4266745e5d34",
+      "ruleId": "secret.hardcoded",
+      "severity": "medium",
+      "title": "Possible hardcoded secret in source code",
+      "file": "config/env/test.js",
+      "line": 6,
+      "snippet": [
+        {
+          "n": 3,
+          "text": "   zapHostName: \"192.168.56.20\",",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "   zapPort: \"8080\",",
+          "hit": false
+        },
+        {
+          "n": 5,
+          "text": "   // Required from Zap 2.4.1. This key is set in Zap Options -> API _Api Key.",
+          "hit": false
+        },
+        {
+          "n": 6,
+          "text": "   zapApiKey: \"v9dn••••••••••••••••\",",
+          "hit": true
+        },
+        {
+          "n": 7,
+          "text": "   zapApiFeedbackSpeed: 5000 // Milliseconds.",
+          "hit": false
+        },
+        {
+          "n": 8,
+          "text": "};",
+          "hit": false
+        },
+        {
+          "n": 9,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "evidence": "zapApiKey = \"v9dn••••••••••••••••\" (random-looking, 4.1 bits/char)",
+      "inTestCode": false,
+      "confidence": "medium"
+    },
+    {
+      "id": "d5f31dbde7e2",
+      "ruleId": "config.insecure-session",
+      "severity": "medium",
+      "title": "Session secret is hardcoded in config/env/all.js",
+      "file": "server.js",
+      "line": 82,
+      "snippet": [
+        {
+          "n": 79,
+          "text": "        // genid: (req) => {",
+          "hit": false
+        },
+        {
+          "n": 80,
+          "text": "        //    return genuuid() // use UUIDs for session IDs",
+          "hit": false
+        },
+        {
+          "n": 81,
+          "text": "        //},",
+          "hit": false
+        },
+        {
+          "n": 82,
+          "text": "        secret: cookieSecret,",
+          "hit": true
+        },
+        {
+          "n": 83,
+          "text": "        // Both mandatory in Express v4",
+          "hit": false
+        },
+        {
+          "n": 84,
+          "text": "        saveUninitialized: true,",
+          "hit": false
+        },
+        {
+          "n": 85,
+          "text": "        resave: true",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "medium",
+      "evidence": "secret: cookieSecret — value defined at config/env/all.js:8"
+    }
+  ],
+  "stats": {
+    "filesScanned": 58,
+    "filesSkipped": 38,
+    "commitsScanned": 20,
+    "durationMs": 1115,
+    "truncated": false
+  },
+  "notes": [
+    "History limited to the last 20 commits."
+  ]
+}

@@ -1,0 +1,118 @@
+import { SEVERITY_ORDER, type Finding, type ScanResult } from "@/engine/types";
+import { SEVERITY_LABEL, formatDate, formatDuration, repoName, ruleText, scoredCounts, shortSha, sortFindings } from "./lib";
+
+/** Escape characters that would change meaning in inline Markdown. */
+function md(text: string): string {
+  return text.replace(/([\\`*_[\]<>|#])/g, "\\$1").replace(/\r?\n/g, " ");
+}
+
+/** A fence longer than any backtick run inside the code, so snippets can't break out. */
+function fence(code: string): string {
+  const longest = Math.max(0, ...Array.from(code.matchAll(/`+/g), (m) => m[0].length));
+  return "`".repeat(Math.max(3, longest + 1));
+}
+
+function langFor(file: string): string {
+  const ext = file.split(".").pop()?.toLowerCase() ?? "";
+  if (["js", "mjs", "cjs", "jsx"].includes(ext)) return "js";
+  if (["ts", "mts", "cts", "tsx"].includes(ext)) return "ts";
+  if (ext === "json") return "json";
+  if (ext.startsWith("env") || file.includes(".env")) return "dotenv";
+  return "";
+}
+
+function findingBlock(f: Finding): string {
+  const t = ruleText(f);
+  const out: string[] = [];
+  const tags = [SEVERITY_LABEL[f.severity], f.confidence === "medium" ? "Needs review" : null, f.inTestCode ? "Test code" : null]
+    .filter(Boolean)
+    .join(" · ");
+  out.push(`### ${md(f.title)}`, "", `**${tags}** · \`${f.file}:${f.line}\``, "");
+  out.push(`**What could happen:** ${md(t.blastRadius)}`, "");
+  out.push(`**Why this is unsafe:** ${md(t.why)}`, "");
+  out.push(`**How to fix:** ${md(t.fix)}`, "");
+  if (f.commit) {
+    out.push(
+      `**Found in git history:** commit \`${shortSha(f.commit.sha)}\` · ${formatDate(f.commit.date)} · ${md(f.commit.message)}`,
+      "",
+      "Deleted later, still readable in git history — rotate this key.",
+      "",
+    );
+  }
+  if (f.snippet.length) {
+    const width = String(f.snippet[f.snippet.length - 1].n).length;
+    const code = f.snippet.map((l) => `${l.hit ? ">" : " "} ${String(l.n).padStart(width)} | ${l.text}`).join("\n");
+    const fen = fence(code);
+    out.push(`${fen}${langFor(f.file)}`, code, fen, "");
+  }
+  if (f.flow?.length) {
+    out.push("**Attack path** (traced inside one function):", "");
+    f.flow.forEach((s, i) => {
+      const kind = s.kind === "source" ? "Source" : s.kind === "sink" ? "Sink" : "Step";
+      out.push(`${i + 1}. ${kind}: ${md(s.label)} (line ${s.line}) — \`${s.code.replace(/`/g, "'")}\``);
+    });
+    out.push("");
+  }
+  if (f.evidence) out.push(`Evidence: \`${f.evidence.replace(/`/g, "'")}\``, "");
+  if (t.cwe) out.push(`<sub>${md(t.cwe)}</sub>`, "");
+  return out.join("\n");
+}
+
+export function buildMarkdown(result: ScanResult, label?: string): string {
+  const name = repoName(result);
+  const lines: string[] = [];
+  const scored = result.findings.filter((f) => !f.inTestCode);
+  const tests = result.findings.filter((f) => f.inTestCode);
+  const byId = new Map(result.findings.map((f) => [f.id, f]));
+
+  lines.push(`# Shipcheck report: ${md(name)}`, "");
+  if (label) lines.push(`_${md(label)}_`, "");
+  lines.push(
+    `- Repository: ${result.target}`,
+    ...(result.commit ? [`- Commit: \`${shortSha(result.commit)}\``] : []),
+    `- Score: **${result.score}/100 (grade ${result.grade})**`,
+    `- Scanned ${result.stats.filesScanned} files (${result.stats.filesSkipped} skipped) and ${result.stats.commitsScanned} commits in ${formatDuration(result.stats.durationMs)}`,
+    "",
+  );
+
+  lines.push("## Severity breakdown", "", "| Severity | Findings |", "| --- | ---: |");
+  const counts = scoredCounts(result);
+  for (const s of SEVERITY_ORDER) lines.push(`| ${SEVERITY_LABEL[s]} | ${counts[s]} |`);
+  if (tests.length) lines.push("", `${tests.length} more in test code (shown, not scored).`);
+  lines.push("");
+
+  lines.push("## How the score was calculated", "");
+  if (result.deductions.length) {
+    lines.push("Every repository starts at 100. Each rule that fires deducts points:", "", "| Rule | Findings | Points |", "| --- | ---: | ---: |");
+    for (const d of result.deductions) lines.push(`| ${md(d.title)} | ${d.count} | −${d.points} |`);
+    lines.push(`| **Score** | | **${result.score}** |`);
+  } else {
+    lines.push("No deductions: no scored findings.");
+  }
+  lines.push("");
+
+  const top = result.topIds.map((id) => byId.get(id)).filter((f): f is Finding => Boolean(f));
+  if (top.length) {
+    lines.push("## Fix these first", "");
+    top.forEach((f, i) => lines.push(`${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — \`${f.file}:${f.line}\``));
+    lines.push("");
+  }
+
+  lines.push("## All findings", "");
+  if (!result.findings.length) {
+    lines.push("No issues found by these rules. Shipcheck runs a small set of high-precision rules; a clean result is not a guarantee that the code is secure.", "");
+  }
+  for (const f of sortFindings(scored)) lines.push(findingBlock(f));
+  if (tests.length) {
+    lines.push("## In test code (not scored)", "");
+    for (const f of sortFindings(tests)) lines.push(findingBlock(f));
+  }
+
+  if (result.notes.length) {
+    lines.push("## Notes", "");
+    for (const n of result.notes) lines.push(`- ${md(n)}`);
+    lines.push("");
+  }
+  lines.push("---", "Generated by Shipcheck. Secrets are redacted.");
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
+}

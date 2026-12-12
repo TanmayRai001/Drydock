@@ -1,0 +1,88 @@
+.figure {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raised);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.range {
+  flex: none;
+  color: var(--muted);
+}
+
+.scroller {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.pre {
+  margin: 0;
+  padding: var(--s-2) 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--ink-2);
+  tab-size: 2;
+}
+
+.lines {
+  display: inline-block;
+  min-width: 100%;
+  font: inherit;
+}
+
+.line {
+  display: flex;
+  min-height: 1.65em;
+  padding-right: var(--s-4);
+  white-space: pre;
+}
+
+.num {
+  flex: none;
+  width: 3.5em;
+  padding-right: 1.25em;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  flex: 1 0 auto;
+}
+
+.hit {
+  background: color-mix(in srgb, var(--sev-high) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--sev-high);
+  color: var(--ink);
+}
+
+.hit .num {
+  color: var(--sev-high);
+}
