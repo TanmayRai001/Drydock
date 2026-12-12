@@ -1,4 +1,5 @@
 import type { Finding } from "@/engine/types";
+import { FixSection } from "@/components/fix/FixSection";
 import { CodeBlock } from "./CodeBlock";
 import { FlowChain } from "./FlowChain";
 import { SeverityTag } from "./Severity";
@@ -8,10 +9,12 @@ import styles from "./finding.module.css";
 interface Props {
   finding: Finding;
   expanded: boolean;
+  /** True when a verified patch exists for this finding (its own, or a verified AI patch). */
+  fixed?: boolean;
   onToggle: (id: string) => void;
 }
 
-export function FindingItem({ finding: f, expanded, onToggle }: Props) {
+export function FindingItem({ finding: f, expanded, fixed = false, onToggle }: Props) {
   const anchor = findingAnchor(f.id);
   const btnId = `${anchor}-btn`;
   const regionId = `${anchor}-body`;
@@ -36,6 +39,7 @@ export function FindingItem({ finding: f, expanded, onToggle }: Props) {
               <span className={styles.loc}>
                 {f.file}:{f.line}
               </span>{" "}
+              {fixed && <span className={`${styles.badge} ${styles.fixed}`}>Verified fix </span>}
               {f.commit && <span className={styles.badge}>Git history </span>}
               {f.confidence === "medium" && <span className={`${styles.badge} ${styles.review}`}>Needs review </span>}
               {f.inTestCode && <span className={styles.badge}>Test code </span>}
@@ -97,7 +101,6 @@ export function FindingItem({ finding: f, expanded, onToggle }: Props) {
               </ul>
             )}
 
-
             <CodeBlock file={f.file} lines={f.snippet} />
 
             {f.flow && f.flow.length > 0 && (
@@ -111,6 +114,8 @@ export function FindingItem({ finding: f, expanded, onToggle }: Props) {
                 <FlowChain steps={f.flow} headingId={flowId} />
               </section>
             )}
+
+            <FixSection finding={f} />
 
             <dl className={styles.foot}>
               {f.evidence && (

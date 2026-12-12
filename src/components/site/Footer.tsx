@@ -12,7 +12,8 @@ const COLUMNS = [
     title: "Product",
     links: [
       { label: "Scan a repo", href: "/scan" },
-      { label: "Example report", href: "/scan?example=nodegoat" },
+      { label: "Example report", href: "/scan?example=demo" },
+      { label: "NodeGoat report", href: "/scan?example=nodegoat" },
       { label: "What it catches", href: "/#product" },
       { label: "Local mode", href: "/#local" },
     ],

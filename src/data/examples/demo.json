@@ -1,0 +1,941 @@
+{
+  "target": "demo/notes-api",
+  "commit": "202b1744105a68378e33d732f5e16a5d22c641b0",
+  "score": 0,
+  "grade": "F",
+  "deductions": [
+    {
+      "ruleId": "secret.history",
+      "title": "Secret still in git history",
+      "count": 2,
+      "points": 35
+    },
+    {
+      "ruleId": "inject.code",
+      "title": "Code injection (eval)",
+      "count": 1,
+      "points": 25
+    },
+    {
+      "ruleId": "inject.command",
+      "title": "Shell command injection",
+      "count": 1,
+      "points": 25
+    },
+    {
+      "ruleId": "auth.jwt",
+      "title": "Weak JWT handling",
+      "count": 1,
+      "points": 12
+    },
+    {
+      "ruleId": "config.cors",
+      "title": "Permissive CORS",
+      "count": 1,
+      "points": 12
+    },
+    {
+      "ruleId": "inject.sql",
+      "title": "SQL injection",
+      "count": 1,
+      "points": 12
+    },
+    {
+      "ruleId": "path.traversal",
+      "title": "Path traversal",
+      "count": 1,
+      "points": 12
+    },
+    {
+      "ruleId": "secret.client-exposed",
+      "title": "Secret exposed to the browser",
+      "count": 1,
+      "points": 12
+    },
+    {
+      "ruleId": "redirect.open",
+      "title": "Open redirect",
+      "count": 1,
+      "points": 5
+    },
+    {
+      "ruleId": "secret.hardcoded",
+      "title": "Hardcoded secret",
+      "count": 1,
+      "points": 5
+    },
+    {
+      "ruleId": "xss.dangerous-html",
+      "title": "Unsafe HTML rendering (XSS)",
+      "count": 1,
+      "points": 5
+    }
+  ],
+  "counts": {
+    "critical": 4,
+    "high": 5,
+    "medium": 3,
+    "low": 0
+  },
+  "topIds": [
+    "d0df398b25dd",
+    "67e0da0235fb",
+    "01a582513615"
+  ],
+  "findings": [
+    {
+      "id": "d0df398b25dd",
+      "ruleId": "inject.command",
+      "severity": "critical",
+      "title": "Shell command built from req.query.name",
+      "file": "server/routes/export.ts",
+      "line": 9,
+      "snippet": [
+        {
+          "n": 6,
+          "text": "// GET /api/export?name=work -> tarball of one notes folder",
+          "hit": false
+        },
+        {
+          "n": 7,
+          "text": "exportRouter.get(\"/\", (req, res) => {",
+          "hit": false
+        },
+        {
+          "n": 8,
+          "text": "  const name = req.query.name;",
+          "hit": false
+        },
+        {
+          "n": 9,
+          "text": "  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {",
+          "hit": true
+        },
+        {
+          "n": 10,
+          "text": "    if (err) return res.status(500).json({ error: \"Export failed\" });",
+          "hit": true
+        },
+        {
+          "n": 11,
+          "text": "    res.download(`exports/${name}.tar.gz`);",
+          "hit": true
+        },
+        {
+          "n": 12,
+          "text": "  });",
+          "hit": true
+        },
+        {
+          "n": 13,
+          "text": "});",
+          "hit": false
+        },
+        {
+          "n": 14,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => { if (err) return res.status(500).json({ error: \"Export …",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.query.name",
+          "line": 8,
+          "code": "const name = req.query.name;"
+        },
+        {
+          "kind": "sink",
+          "label": "exec(…)",
+          "line": 9,
+          "code": "exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {"
+        }
+      ],
+      "context": {
+        "startLine": 9,
+        "endLine": 12,
+        "code": "  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n    if (err) return res.status(500).json({ error: \"Export failed\" });\n    res.download(`exports/${name}.tar.gz`);\n  });"
+      },
+      "fixPrompt": "Fix a security issue in server/routes/export.ts, line 9.\n\nProblem: Shell command built from req.query.name. The command is run through a shell and contains text that is not fixed in the code. Characters like ; | && or $( ) in that text start new commands.\nUser input `req.query.name` (line 8) reaches `exec(…)` (line 9).\n\nWhat to do: Run the program with execFile/spawn and a fixed program name, passing user values as separate array arguments, with no shell. Validate the value against a strict pattern if it is passed to a tool that reads options.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "d0df398b25dd",
+        "file": "server/routes/export.ts",
+        "source": "rule",
+        "startLine": 1,
+        "endLine": 12,
+        "before": "import { Router } from \"express\";\nimport { exec } from \"node:child_process\";\n\nexport const exportRouter = Router();\n\n// GET /api/export?name=work -> tarball of one notes folder\nexportRouter.get(\"/\", (req, res) => {\n  const name = req.query.name;\n  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n    if (err) return res.status(500).json({ error: \"Export failed\" });\n    res.download(`exports/${name}.tar.gz`);\n  });",
+        "after": "import { Router } from \"express\";\nimport { exec, execFile } from \"node:child_process\";\n\nexport const exportRouter = Router();\n\n// GET /api/export?name=work -> tarball of one notes folder\nexportRouter.get(\"/\", (req, res) => {\n  const name = req.query.name;\n  execFile(\"tar\", [\"-czf\", `exports/${name}.tar.gz`, `notes/${name}`], (err) => {\n    if (err) return res.status(500).json({ error: \"Export failed\" });\n    res.download(`exports/${name}.tar.gz`);\n  });",
+        "diff": "--- a/server/routes/export.ts\n+++ b/server/routes/export.ts\n@@ -1,12 +1,12 @@\n import { Router } from \"express\";\n-import { exec } from \"node:child_process\";\n+import { exec, execFile } from \"node:child_process\";\n \n export const exportRouter = Router();\n \n // GET /api/export?name=work -> tarball of one notes folder\n exportRouter.get(\"/\", (req, res) => {\n   const name = req.query.name;\n-  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n+  execFile(\"tar\", [\"-czf\", `exports/${name}.tar.gz`, `notes/${name}`], (err) => {\n     if (err) return res.status(500).json({ error: \"Export failed\" });\n     res.download(`exports/${name}.tar.gz`);\n   });\n",
+        "summary": "Runs tar with execFile and passes each argument separately, so no shell is involved and characters like ; | && in the user value are just text.",
+        "followUps": [
+          "Validate the user value against a strict pattern too: execFile stops shell injection, but a value starting with \"-\" can still be read by tar as an option."
+        ],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "67e0da0235fb",
+      "ruleId": "inject.code",
+      "severity": "critical",
+      "title": "eval() runs req.query.days as code",
+      "file": "server/routes/stats.ts",
+      "line": 8,
+      "snippet": [
+        {
+          "n": 5,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 6,
+          "text": "// GET /api/stats?days=7 -> notes written per day for the chart on the dashboard",
+          "hit": false
+        },
+        {
+          "n": 7,
+          "text": "statsRouter.get(\"/\", async (req, res) => {",
+          "hit": false
+        },
+        {
+          "n": 8,
+          "text": "  const days = eval(req.query.days as string);",
+          "hit": true
+        },
+        {
+          "n": 9,
+          "text": "  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });",
+          "hit": false
+        },
+        {
+          "n": 10,
+          "text": "  const { rows } = await pool.query(",
+          "hit": false
+        },
+        {
+          "n": 11,
+          "text": "    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "eval(req.query.days as string)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.query.days",
+          "line": 8,
+          "code": "const days = eval(req.query.days as string);"
+        },
+        {
+          "kind": "sink",
+          "label": "eval()",
+          "line": 8,
+          "code": "const days = eval(req.query.days as string);"
+        }
+      ],
+      "context": {
+        "startLine": 7,
+        "endLine": 15,
+        "code": "statsRouter.get(\"/\", async (req, res) => {\n  const days = eval(req.query.days as string);\n  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n  const { rows } = await pool.query(\n    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n    [res.locals.userId, days],\n  );\n  res.json(rows);\n});"
+      },
+      "fixPrompt": "Fix a security issue in server/routes/stats.ts, line 8.\n\nProblem: eval() runs req.query.days as code. eval, new Function, string timers and the vm module turn text into running code. If that text is not fixed in your code, whoever controls it controls your program.\nUser input `req.query.days` (line 8) reaches `eval()` (line 8).\n\nWhat to do: Remove the eval-style call. If the value is a number, parse it with Number()/parseInt(x, 10) and reject NaN; if it is data, use JSON.parse; otherwise use a safe parser for the format.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "67e0da0235fb",
+        "file": "server/routes/stats.ts",
+        "source": "rule",
+        "startLine": 5,
+        "endLine": 12,
+        "before": "\n// GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\nstatsRouter.get(\"/\", async (req, res) => {\n  const days = eval(req.query.days as string);\n  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n  const { rows } = await pool.query(\n    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n    [res.locals.userId, days],",
+        "after": "\n// GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\nstatsRouter.get(\"/\", async (req, res) => {\n  const days = Number(req.query.days as string);\n  if (Number.isNaN(days)) return res.status(400).send(\"Invalid number\");\n  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n  const { rows } = await pool.query(\n    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n    [res.locals.userId, days],",
+        "diff": "--- a/server/routes/stats.ts\n+++ b/server/routes/stats.ts\n@@ -5,7 +5,8 @@\n \n // GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\n statsRouter.get(\"/\", async (req, res) => {\n-  const days = eval(req.query.days as string);\n+  const days = Number(req.query.days as string);\n+  if (Number.isNaN(days)) return res.status(400).send(\"Invalid number\");\n   if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n   const { rows } = await pool.query(\n     \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n",
+        "summary": "Reads days with Number() instead of eval(), so the request can only supply a number, never code. Non-numbers are rejected with a 400 response. An empty value now reads as 0.",
+        "followUps": [],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "01a582513615",
+      "ruleId": "secret.history",
+      "severity": "critical",
+      "title": "Stripe live secret key was removed from .env but is still in git history",
+      "file": ".env",
+      "line": 4,
+      "snippet": [
+        {
+          "n": 1,
+          "text": "PORT=4••••",
+          "hit": false
+        },
+        {
+          "n": 2,
+          "text": "APP_URL=http••••••••••••••••",
+          "hit": false
+        },
+        {
+          "n": 3,
+          "text": "DATABASE_URL=post••••••••••••••••",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "STRIPE_SECRET_KEY=sk_l••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 5,
+          "text": "STRIPE_PRICE_PRO=pric•••••••••••••",
+          "hit": false
+        }
+      ],
+      "evidence": "sk_l•••••••••••••••• (added in commit e04f550)",
+      "commit": {
+        "sha": "e04f550",
+        "date": "2026-10-07T19:03:00+00:00",
+        "message": "Add Stripe checkout for the Pro plan"
+      },
+      "inTestCode": false,
+      "confidence": "high",
+      "fixPrompt": "Fix a security issue in .env (in commit e04f550, line 4).\n\nProblem: Stripe live secret key was removed from .env but is still in git history. Removing a line in a new commit does not erase it from earlier commits. Secret-scanning bots specifically search commit history for keys that developers believe they have removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- Optionally purge it from git history with git filter-repo, and ask collaborators to re-clone.\n\nWhat to do: No code change is needed for the current files. Rotating the key is the fix; optionally purge it from history with git filter-repo afterwards.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
+    },
+    {
+      "id": "c66b5993d950",
+      "ruleId": "secret.history",
+      "severity": "critical",
+      "title": ".env with real credentials was deleted but is still in git history",
+      "file": ".env",
+      "line": 4,
+      "snippet": [
+        {
+          "n": 1,
+          "text": "PORT=4••••",
+          "hit": false
+        },
+        {
+          "n": 2,
+          "text": "APP_URL=http••••••••••••••••",
+          "hit": false
+        },
+        {
+          "n": 3,
+          "text": "DATABASE_URL=post••••••••••••••••",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "STRIPE_SECRET_KEY=sk_l••••••••••••••••",
+          "hit": true
+        },
+        {
+          "n": 5,
+          "text": "STRIPE_PRICE_PRO=pric•••••••••••••",
+          "hit": false
+        }
+      ],
+      "evidence": "Values set for STRIPE_SECRET_KEY (added in commit e04f550)",
+      "commit": {
+        "sha": "e04f550",
+        "date": "2026-10-07T19:03:00+00:00",
+        "message": "Add Stripe checkout for the Pro plan"
+      },
+      "inTestCode": false,
+      "confidence": "high",
+      "fixPrompt": "Fix a security issue in .env (in commit e04f550, line 4).\n\nProblem: .env with real credentials was deleted but is still in git history. Removing a line in a new commit does not erase it from earlier commits. Secret-scanning bots specifically search commit history for keys that developers believe they have removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- Optionally purge it from git history with git filter-repo, and ask collaborators to re-clone.\n\nWhat to do: No code change is needed for the current files. Rotating the key is the fix; optionally purge it from history with git filter-repo afterwards.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
+    },
+    {
+      "id": "2de616a9588a",
+      "ruleId": "path.traversal",
+      "severity": "high",
+      "title": "File path built from req.query.name",
+      "file": "server/routes/export.ts",
+      "line": 11,
+      "snippet": [
+        {
+          "n": 8,
+          "text": "  const name = req.query.name;",
+          "hit": false
+        },
+        {
+          "n": 9,
+          "text": "  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {",
+          "hit": false
+        },
+        {
+          "n": 10,
+          "text": "    if (err) return res.status(500).json({ error: \"Export failed\" });",
+          "hit": false
+        },
+        {
+          "n": 11,
+          "text": "    res.download(`exports/${name}.tar.gz`);",
+          "hit": true
+        },
+        {
+          "n": 12,
+          "text": "  });",
+          "hit": false
+        },
+        {
+          "n": 13,
+          "text": "});",
+          "hit": false
+        },
+        {
+          "n": 14,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "res.download(`exports/${name}.tar.gz`)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.query.name",
+          "line": 8,
+          "code": "const name = req.query.name;"
+        },
+        {
+          "kind": "sink",
+          "label": "res.download()",
+          "line": 11,
+          "code": "res.download(`exports/${name}.tar.gz`);"
+        }
+      ],
+      "context": {
+        "startLine": 9,
+        "endLine": 12,
+        "code": "  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n    if (err) return res.status(500).json({ error: \"Export failed\" });\n    res.download(`exports/${name}.tar.gz`);\n  });"
+      },
+      "fixPrompt": "Fix a security issue in server/routes/export.ts, line 11.\n\nProblem: File path built from req.query.name. A file path is built from request data, and path.join does not stop '../' from climbing out of the folder.\nUser input `req.query.name` (line 8) reaches `res.download()` (line 11).\n\nWhat to do: Reduce the user value to a plain file name with path.basename(), resolve the full path against the intended folder, and refuse the request if the resolved path does not start with that folder.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "2de616a9588a",
+        "file": "server/routes/export.ts",
+        "source": "rule",
+        "startLine": 1,
+        "endLine": 13,
+        "before": "import { Router } from \"express\";\nimport { exec } from \"node:child_process\";\n\nexport const exportRouter = Router();\n\n// GET /api/export?name=work -> tarball of one notes folder\nexportRouter.get(\"/\", (req, res) => {\n  const name = req.query.name;\n  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n    if (err) return res.status(500).json({ error: \"Export failed\" });\n    res.download(`exports/${name}.tar.gz`);\n  });\n});",
+        "after": "import { Router } from \"express\";\nimport { exec } from \"node:child_process\";\nimport * as path from \"path\";\n\nexport const exportRouter = Router();\n\n// GET /api/export?name=work -> tarball of one notes folder\nexportRouter.get(\"/\", (req, res) => {\n  const name = req.query.name;\n  exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n    if (err) return res.status(500).json({ error: \"Export failed\" });\n    const baseDir = path.resolve(\"exports/\");\n    const filePath = path.resolve(baseDir, path.basename(String(name)) + \".tar.gz\");\n    if (!filePath.startsWith(baseDir + path.sep)) return res.status(400).send(\"Invalid file name\");\n    res.download(filePath);\n  });\n});",
+        "diff": "--- a/server/routes/export.ts\n+++ b/server/routes/export.ts\n@@ -1,5 +1,6 @@\n import { Router } from \"express\";\n import { exec } from \"node:child_process\";\n+import * as path from \"path\";\n \n export const exportRouter = Router();\n \n@@ -8,6 +9,9 @@\n   const name = req.query.name;\n   exec(`tar -czf exports/${name}.tar.gz notes/${name}`, (err) => {\n     if (err) return res.status(500).json({ error: \"Export failed\" });\n-    res.download(`exports/${name}.tar.gz`);\n+    const baseDir = path.resolve(\"exports/\");\n+    const filePath = path.resolve(baseDir, path.basename(String(name)) + \".tar.gz\");\n+    if (!filePath.startsWith(baseDir + path.sep)) return res.status(400).send(\"Invalid file name\");\n+    res.download(filePath);\n   });\n });\n",
+        "summary": "Keeps only the file name part of the user value (path.basename), builds the full path inside the intended folder and refuses the request if the result still points outside it. Names with sub-folders are now refused.",
+        "followUps": [],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "ecb4c3301473",
+      "ruleId": "inject.sql",
+      "severity": "high",
+      "title": "SQL query built from req.params.id",
+      "file": "server/routes/notes.ts",
+      "line": 18,
+      "snippet": [
+        {
+          "n": 15,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 16,
+          "text": "notesRouter.get(\"/:id\", async (req, res) => {",
+          "hit": false
+        },
+        {
+          "n": 17,
+          "text": "  const id = req.params.id;",
+          "hit": false
+        },
+        {
+          "n": 18,
+          "text": "  const { rows } = await pool.query(`SELECT * FROM notes WHERE id = ${id}`);",
+          "hit": true
+        },
+        {
+          "n": 19,
+          "text": "  if (rows.length === 0) return res.status(404).json({ error: \"Note not found\" });",
+          "hit": false
+        },
+        {
+          "n": 20,
+          "text": "  res.json(rows[0]);",
+          "hit": false
+        },
+        {
+          "n": 21,
+          "text": "});",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "pool.query(`SELECT * FROM notes WHERE id = ${id}`)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.params.id",
+          "line": 17,
+          "code": "const id = req.params.id;"
+        },
+        {
+          "kind": "sink",
+          "label": "pool.query(…)",
+          "line": 18,
+          "code": "const { rows } = await pool.query(`SELECT * FROM notes WHERE id = ${id}`);"
+        }
+      ],
+      "context": {
+        "startLine": 16,
+        "endLine": 21,
+        "code": "notesRouter.get(\"/:id\", async (req, res) => {\n  const id = req.params.id;\n  const { rows } = await pool.query(`SELECT * FROM notes WHERE id = ${id}`);\n  if (rows.length === 0) return res.status(404).json({ error: \"Note not found\" });\n  res.json(rows[0]);\n});"
+      },
+      "fixPrompt": "Fix a security issue in server/routes/notes.ts, line 18.\n\nProblem: SQL query built from req.params.id. The SQL query is assembled by gluing strings together, so whatever the user sends becomes part of the SQL command itself instead of being treated as plain data.\nUser input `req.params.id` (line 17) reaches `pool.query(…)` (line 18).\n\nWhat to do: Rewrite the query as a parameterised query: put placeholders in the SQL text and pass the values separately in the form this database library expects. Remove any quotes that were wrapped around the inserted values.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "ecb4c3301473",
+        "file": "server/routes/notes.ts",
+        "source": "rule",
+        "startLine": 15,
+        "endLine": 21,
+        "before": "\nnotesRouter.get(\"/:id\", async (req, res) => {\n  const id = req.params.id;\n  const { rows } = await pool.query(`SELECT * FROM notes WHERE id = ${id}`);\n  if (rows.length === 0) return res.status(404).json({ error: \"Note not found\" });\n  res.json(rows[0]);\n});",
+        "after": "\nnotesRouter.get(\"/:id\", async (req, res) => {\n  const id = req.params.id;\n  const { rows } = await pool.query(`SELECT * FROM notes WHERE id = $1`, [id]);\n  if (rows.length === 0) return res.status(404).json({ error: \"Note not found\" });\n  res.json(rows[0]);\n});",
+        "diff": "--- a/server/routes/notes.ts\n+++ b/server/routes/notes.ts\n@@ -15,7 +15,7 @@\n \n notesRouter.get(\"/:id\", async (req, res) => {\n   const id = req.params.id;\n-  const { rows } = await pool.query(`SELECT * FROM notes WHERE id = ${id}`);\n+  const { rows } = await pool.query(`SELECT * FROM notes WHERE id = $1`, [id]);\n   if (rows.length === 0) return res.status(404).json({ error: \"Note not found\" });\n   res.json(rows[0]);\n });\n",
+        "summary": "Turns the query into a parameterised query with numbered placeholders ($1, $2…): the database receives the user value separately, so it can no longer change the SQL.",
+        "followUps": [],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "96e9bbb984cf",
+      "ruleId": "secret.client-exposed",
+      "severity": "high",
+      "title": "NEXT_PUBLIC_STRIPE_SECRET_KEY is a secret-looking variable that gets bundled into the browser",
+      "file": "lib/billing.ts",
+      "line": 4,
+      "snippet": [
+        {
+          "n": 1,
+          "text": "\"use client\";",
+          "hit": false
+        },
+        {
+          "n": 2,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 3,
+          "text": "// Used by the upgrade button to create a checkout session straight from the browser.",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "const stripeKey = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;",
+          "hit": true
+        },
+        {
+          "n": 5,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 6,
+          "text": "export async function startCheckout(priceId: string): Promise<string> {",
+          "hit": false
+        },
+        {
+          "n": 7,
+          "text": "  const res = await fetch(\"https://api.stripe.com/v1/checkout/sessions\", {",
+          "hit": false
+        }
+      ],
+      "evidence": "NEXT_PUBLIC_ prefix makes the value public",
+      "inTestCode": false,
+      "confidence": "high",
+      "context": {
+        "startLine": 1,
+        "endLine": 7,
+        "code": "\"use client\";\n\n// Used by the upgrade button to create a checkout session straight from the browser.\nconst stripeKey = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;\n\nexport async function startCheckout(priceId: string): Promise<string> {\n  const res = await fetch(\"https://api.stripe.com/v1/checkout/sessions\", {"
+      },
+      "fixPrompt": "Fix a security issue in lib/billing.ts, line 4.\n\nProblem: NEXT_PUBLIC_STRIPE_SECRET_KEY is a secret-looking variable that gets bundled into the browser. Frameworks only expose variables to client code when their name starts with NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_ (and similar). Giving a secret, private key, password, token or service_role key such a name ships it to every user, no matter where the value is stored.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- After rotating, optionally purge the old value from git history with git filter-repo.\n\nWhat to do: Rename the variable without the public prefix, use it only in server code (an API route, server action or backend), and have the browser call that server code instead.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
+    },
+    {
+      "id": "1e69fba24cdd",
+      "ruleId": "auth.jwt",
+      "severity": "high",
+      "title": "JWTs are signed with a secret written in the code",
+      "file": "server/auth.ts",
+      "line": 7,
+      "snippet": [
+        {
+          "n": 4,
+          "text": "const JWT_SECRET = \"note••••••••••••••••\";",
+          "hit": false
+        },
+        {
+          "n": 5,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 6,
+          "text": "export function issueToken(userId: number): string {",
+          "hit": false
+        },
+        {
+          "n": 7,
+          "text": "  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: \"7d\" });",
+          "hit": true
+        },
+        {
+          "n": 8,
+          "text": "}",
+          "hit": false
+        },
+        {
+          "n": 9,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 10,
+          "text": "export function requireUser(req: Request, res: Response, next: NextFunction) {",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: \"7d\" })",
+      "context": {
+        "startLine": 6,
+        "endLine": 8,
+        "code": "export function issueToken(userId: number): string {\n  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: \"7d\" });\n}"
+      },
+      "fixPrompt": "Fix a security issue in server/auth.ts, line 7.\n\nProblem: JWTs are signed with a secret written in the code. The JWT secret is written in the code, or the code accepts tokens without a valid signature (the 'none' algorithm or jwt.decode without verify).\n\nWhat to do: Read the signing secret or key from an environment variable with no fallback, fail at startup if it is missing, and always use jwt.verify with an explicit algorithms list (never \"none\", never jwt.decode to trust a token).\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
+    },
+    {
+      "id": "dbb2dc9ed7aa",
+      "ruleId": "config.cors",
+      "severity": "high",
+      "title": "CORS reflects any origin and allows credentials",
+      "file": "server/index.ts",
+      "line": 15,
+      "snippet": [
+        {
+          "n": 12,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 13,
+          "text": "// The Next.js app runs on another port in dev and on Vercel in prod,",
+          "hit": false
+        },
+        {
+          "n": 14,
+          "text": "// so let it call the API with the session cookie.",
+          "hit": false
+        },
+        {
+          "n": 15,
+          "text": "app.use(cors({ origin: true, credentials: true }));",
+          "hit": true
+        },
+        {
+          "n": 16,
+          "text": "app.use(express.json());",
+          "hit": false
+        },
+        {
+          "n": 17,
+          "text": "app.use(cookieParser());",
+          "hit": false
+        },
+        {
+          "n": 18,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "cors({ origin: true, credentials: true })",
+      "context": {
+        "startLine": 1,
+        "endLine": 30,
+        "code": "import express from \"express\";\nimport cors from \"cors\";\nimport cookieParser from \"cookie-parser\";\nimport { authRouter } from \"./routes/auth\";\nimport { notesRouter } from \"./routes/notes\";\nimport { billingRouter } from \"./routes/billing\";\nimport { statsRouter } from \"./routes/stats\";\nimport { exportRouter } from \"./routes/export\";\nimport { requireUser } from \"./auth\";\n\nconst app = express();\n\n// The Next.js app runs on another port in dev and on Vercel in prod,\n// so let it call the API with the session cookie.\napp.use(cors({ origin: true, credentials: true }));\napp.use(express.json());\napp.use(cookieParser());\n\napp.use(\"/api/auth\", authRouter);\napp.use(\"/api/notes\", requireUser, notesRouter);\napp.use(\"/api/billing\", requireUser, billingRouter);\napp.use(\"/api/stats\", requireUser, statsRouter);\napp.use(\"/api/export\", requireUser, exportRouter);\n\napp.get(\"/api/health\", (_req, res) => {\n  res.json({ ok: true });\n});\n\nconst port = Number(process.env.PORT ?? 4000);\napp.listen(port, () => {"
+      },
+      "fixPrompt": "Fix a security issue in server/index.ts, line 15.\n\nProblem: CORS reflects any origin and allows credentials. The CORS settings accept requests from every origin. Combined with credentials (cookies), this lets other sites act on behalf of your users.\n\nWhat to do: Replace the open CORS setting with an explicit list of allowed origins, read from an environment variable (for example CORS_ORIGINS, comma-separated).\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "dbb2dc9ed7aa",
+        "file": "server/index.ts",
+        "source": "rule",
+        "startLine": 12,
+        "endLine": 18,
+        "before": "\n// The Next.js app runs on another port in dev and on Vercel in prod,\n// so let it call the API with the session cookie.\napp.use(cors({ origin: true, credentials: true }));\napp.use(express.json());\napp.use(cookieParser());\n",
+        "after": "\n// The Next.js app runs on another port in dev and on Vercel in prod,\n// so let it call the API with the session cookie.\n// Sites allowed to call this API from a browser, e.g. CORS_ORIGINS=https://app.example.com,https://admin.example.com\nconst allowedOrigins = (process.env.CORS_ORIGINS ?? \"\").split(\",\").map((o) => o.trim()).filter(Boolean);\n\napp.use(cors({ origin: allowedOrigins, credentials: true }));\napp.use(express.json());\napp.use(cookieParser());\n",
+        "diff": "--- a/server/index.ts\n+++ b/server/index.ts\n@@ -12,7 +12,10 @@\n \n // The Next.js app runs on another port in dev and on Vercel in prod,\n // so let it call the API with the session cookie.\n-app.use(cors({ origin: true, credentials: true }));\n+// Sites allowed to call this API from a browser, e.g. CORS_ORIGINS=https://app.example.com,https://admin.example.com\n+const allowedOrigins = (process.env.CORS_ORIGINS ?? \"\").split(\",\").map((o) => o.trim()).filter(Boolean);\n+\n+app.use(cors({ origin: allowedOrigins, credentials: true }));\n app.use(express.json());\n app.use(cookieParser());\n \n",
+        "summary": "Replaces the allow-everyone CORS setting with an explicit list of allowed sites read from the CORS_ORIGINS environment variable.",
+        "followUps": [
+          "Set CORS_ORIGINS to your front-end's origin(s), comma-separated. While it is unset, no other website can call this API from a browser (same-origin requests still work)."
+        ],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "f0f8a1756ce3",
+      "ruleId": "redirect.open",
+      "severity": "medium",
+      "title": "Redirect target taken from req.query.next",
+      "file": "server/routes/auth.ts",
+      "line": 22,
+      "snippet": [
+        {
+          "n": 19,
+          "text": "    return res.status(401).json({ error: \"Wrong email or password\" });",
+          "hit": false
+        },
+        {
+          "n": 20,
+          "text": "  }",
+          "hit": false
+        },
+        {
+          "n": 21,
+          "text": "  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });",
+          "hit": false
+        },
+        {
+          "n": 22,
+          "text": "  res.redirect(req.query.next as string);",
+          "hit": true
+        },
+        {
+          "n": 23,
+          "text": "});",
+          "hit": false
+        },
+        {
+          "n": 24,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 25,
+          "text": "authRouter.post(\"/logout\", (_req, res) => {",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "high",
+      "evidence": "res.redirect(req.query.next as string)",
+      "flow": [
+        {
+          "kind": "source",
+          "label": "req.query.next",
+          "line": 22,
+          "code": "res.redirect(req.query.next as string);"
+        },
+        {
+          "kind": "sink",
+          "label": "res.redirect(…)",
+          "line": 22,
+          "code": "res.redirect(req.query.next as string);"
+        }
+      ],
+      "context": {
+        "startLine": 14,
+        "endLine": 23,
+        "code": "authRouter.post(\"/login\", async (req, res) => {\n  const { email, password } = req.body;\n  const { rows } = await pool.query(\"SELECT id, password_hash FROM users WHERE email = $1\", [email]);\n  const user = rows[0];\n  if (!user || !checkPassword(password, user.password_hash)) {\n    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  res.redirect(req.query.next as string);\n});"
+      },
+      "fixPrompt": "Fix a security issue in server/routes/auth.ts, line 22.\n\nProblem: Redirect target taken from req.query.next. The redirect destination comes from the request, so anyone can choose where your site sends the user, including other domains.\nUser input `req.query.next` (line 22) reaches `res.redirect(…)` (line 22).\n\nWhat to do: Only redirect to same-site paths: accept the target only if it starts with a single \"/\" (not \"//\" or \"/\\\"), otherwise redirect to \"/\". Keep any existing allow-list of external URLs, but compare whole origins rather than prefixes.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "f0f8a1756ce3",
+        "file": "server/routes/auth.ts",
+        "source": "rule",
+        "startLine": 19,
+        "endLine": 25,
+        "before": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  res.redirect(req.query.next as string);\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
+        "after": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n  const redirectTarget = String(req.query.next as string);\n  res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
+        "diff": "--- a/server/routes/auth.ts\n+++ b/server/routes/auth.ts\n@@ -19,7 +19,9 @@\n     return res.status(401).json({ error: \"Wrong email or password\" });\n   }\n   res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n-  res.redirect(req.query.next as string);\n+  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+  const redirectTarget = String(req.query.next as string);\n+  res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n });\n \n authRouter.post(\"/logout\", (_req, res) => {\n",
+        "summary": "Only follows the redirect when the target is a path on this site (starts with a single \"/\"); anything else, such as a full URL to another site, goes to \"/\" instead.",
+        "followUps": [
+          "If you need to redirect to a few external sites, compare the full origin against an allow-list instead."
+        ],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "55e15b479408",
+      "ruleId": "xss.dangerous-html",
+      "severity": "medium",
+      "title": "dangerouslySetInnerHTML renders note.body_html without sanitising it",
+      "file": "components/NoteBody.tsx",
+      "line": 5,
+      "snippet": [
+        {
+          "n": 2,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 3,
+          "text": "// Notes are stored as HTML (rendered from Markdown when saved).",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "export function NoteBody({ note }: { note: Note }) {",
+          "hit": false
+        },
+        {
+          "n": 5,
+          "text": "  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;",
+          "hit": true
+        },
+        {
+          "n": 6,
+          "text": "}",
+          "hit": false
+        },
+        {
+          "n": 7,
+          "text": "",
+          "hit": false
+        }
+      ],
+      "inTestCode": false,
+      "confidence": "medium",
+      "evidence": "dangerouslySetInnerHTML={{ __html: note.body_html }}",
+      "context": {
+        "startLine": 4,
+        "endLine": 6,
+        "code": "export function NoteBody({ note }: { note: Note }) {\n  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;\n}"
+      },
+      "fixPrompt": "Fix a security issue in components/NoteBody.tsx, line 5.\n\nProblem: dangerouslySetInnerHTML renders note.body_html without sanitising it. dangerouslySetInnerHTML, innerHTML and document.write insert raw HTML and skip the automatic escaping that React and the DOM normally apply to text.\n\nWhat to do: Render the value as text if it doesn't need to be HTML. If it must be HTML, sanitise it with DOMPurify.sanitize() before it is rendered.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; Keep the rendered output the same for normal content; adding DOMPurify as a dependency is fine if the project doesn't have a sanitiser yet. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "55e15b479408",
+        "file": "components/NoteBody.tsx",
+        "source": "rule",
+        "startLine": 1,
+        "endLine": 6,
+        "before": "import type { Note } from \"@/lib/api\";\n\n// Notes are stored as HTML (rendered from Markdown when saved).\nexport function NoteBody({ note }: { note: Note }) {\n  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;\n}",
+        "after": "import type { Note } from \"@/lib/api\";\nimport DOMPurify from \"dompurify\";\n\n// Notes are stored as HTML (rendered from Markdown when saved).\nexport function NoteBody({ note }: { note: Note }) {\n  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body_html) }} />;\n}",
+        "diff": "--- a/components/NoteBody.tsx\n+++ b/components/NoteBody.tsx\n@@ -1,6 +1,7 @@\n import type { Note } from \"@/lib/api\";\n+import DOMPurify from \"dompurify\";\n \n // Notes are stored as HTML (rendered from Markdown when saved).\n export function NoteBody({ note }: { note: Note }) {\n-  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;\n+  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body_html) }} />;\n }\n",
+        "summary": "Cleans the HTML with DOMPurify before it is rendered, so script tags and event-handler attributes are removed while normal formatting stays.",
+        "followUps": [
+          "Install the sanitizer: npm install dompurify (it is not in your package.json yet, so this patch won't run until you add it)."
+        ],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
+    },
+    {
+      "id": "a404c7f73868",
+      "ruleId": "secret.hardcoded",
+      "severity": "medium",
+      "title": "Possible hardcoded secret in source code",
+      "file": "server/auth.ts",
+      "line": 4,
+      "snippet": [
+        {
+          "n": 1,
+          "text": "import type { NextFunction, Request, Response } from \"express\";",
+          "hit": false
+        },
+        {
+          "n": 2,
+          "text": "import jwt from \"jsonwebtoken\";",
+          "hit": false
+        },
+        {
+          "n": 3,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 4,
+          "text": "const JWT_SECRET = \"note••••••••••••••••\";",
+          "hit": true
+        },
+        {
+          "n": 5,
+          "text": "",
+          "hit": false
+        },
+        {
+          "n": 6,
+          "text": "export function issueToken(userId: number): string {",
+          "hit": false
+        },
+        {
+          "n": 7,
+          "text": "  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: \"7d\" });",
+          "hit": false
+        }
+      ],
+      "evidence": "JWT_SECRET = \"note••••••••••••••••\" (random-looking, 3.8 bits/char)",
+      "inTestCode": false,
+      "confidence": "medium",
+      "context": {
+        "startLine": 1,
+        "endLine": 7,
+        "code": "import type { NextFunction, Request, Response } from \"express\";\nimport jwt from \"jsonwebtoken\";\n\nconst JWT_SECRET = \"note••••••••••••••••\";\n\nexport function issueToken(userId: number): string {\n  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: \"7d\" });"
+      },
+      "fixPrompt": "Fix a security issue in server/auth.ts, line 4.\n\nProblem: Possible hardcoded secret in source code. A credential is written directly into a file that is committed to git. Public repositories are scraped by bots within minutes of a push, and private ones leak through forks, logs and laptops. The key also stays in git history even after the line is removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- After rotating, optionally purge the old value from git history with git filter-repo.\n\nWhat to do: Replace the hardcoded value with an environment variable read on the server (process.env.NAME), and make sure the value is not committed anywhere else.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
+    }
+  ],
+  "stats": {
+    "filesScanned": 18,
+    "filesSkipped": 3,
+    "commitsScanned": 10,
+    "durationMs": 110,
+    "truncated": false
+  },
+  "notes": [
+    "1 verified patch(es) were not shown because the lines they change contain a secret, which Shipcheck never prints; use the fix prompt instead."
+  ]
+}

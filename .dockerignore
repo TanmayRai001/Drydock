@@ -1,0 +1,25 @@
+# Keep the build context small and free of secrets and local state.
+.git
+.next
+node_modules
+out
+build
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Env files and keys never go into the image; set configuration at run time.
+.env*
+*.pem
+*.key
+
+# Not needed to build or run the site.
+docs
+tests
+scripts
+Dockerfile
+.dockerignore
+npm-debug.log*
+.DS_Store
+.vercel
+.claude

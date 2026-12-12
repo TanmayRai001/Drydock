@@ -9,7 +9,8 @@
  *   config.cors (low, bare cors())        2
  *   total 58  ->  score 42, grade D (D is 40-59)
  * Severities match what each rule actually reports, and the "fix first" order is pickTop's.
- * Pure markup + tokens, no images. Screen readers get one summary sentence;
+ * The finding card ends with a verified-patch row (the same $1 fix the landing's "patches" section
+ * shows from the demo repo). Pure markup + tokens, no images. Screen readers get one summary sentence;
  * the visual UI is aria-hidden so they don't wade through mock chrome.
  * Fake controls are <span>s on purpose: nothing in the mock is focusable.
  *
@@ -40,7 +41,8 @@ export function AppFrame({ className }: { className?: string }) {
         Example report for the sample repo pinewood/notes-api: score 42 of 100, grade D, with 1 critical, 2 high,
         2 medium and 1 low finding. First fix: a Stripe live key added to .env in commit 3f9c1a2 and deleted later,
         still readable in git history. Next: an SQL query in src/routes/notes.ts built from req.query.id, traced
-        from the URL parameter to db.query.
+        from the URL parameter to db.query, with a patch that passes the id as a query parameter, verified by a
+        clean re-scan.
       </p>
 
       <div className={styles.frame} aria-hidden="true">
@@ -151,11 +153,25 @@ export function AppFrame({ className }: { className?: string }) {
                 </code>
               </li>
             </ol>
-            <div className={styles.findingFoot}>
-              <span>
-                Fix: pass <code>id</code> as a query parameter
-              </span>
-              <span className={styles.cwe}>CWE-89</span>
+            <div className={styles.patch}>
+              <div className={styles.patchHead}>
+                <span className={styles.label}>Patch</span>
+                <span className={styles.verified}>
+                  <span className={styles.verifiedMark}>
+                    <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                      <path d="M2 6.3 4.8 9 10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+                    </svg>
+                  </span>
+                  Verified · re-scan clean
+                </span>
+                <span className={styles.cwe}>CWE-89</span>
+              </div>
+              <code className={`${styles.diffLine} ${styles.del}`}>
+                <span className={styles.diffSign}>-</span>db.query(`SELECT * FROM notes WHERE id = ${"{id}"}`)
+              </code>
+              <code className={`${styles.diffLine} ${styles.add}`}>
+                <span className={styles.diffSign}>+</span>db.query(`SELECT * FROM notes WHERE id = $1`, [id])
+              </code>
             </div>
           </div>
 

@@ -180,3 +180,68 @@ Each change came from a specific FP or miss above and has a regression test in `
 
 Reproduce: clone the repositories at the commits above, then run
 `npx tsx scripts/bench-code.ts <dir> --flows`.
+
+## Fix verification
+
+Phase C adds a fix to every finding: the captured code `context`, a copy-ready `fixPrompt`, and, where a
+deterministic template applies, a `patch` that is shown only if the re-scan verifies it (it parses with no
+new parser errors, the same rule no longer reports the finding at its moved line, and no other finding
+appears). Numbers below come from the full pipeline, `npx tsx scripts/scan.ts <dir> --json`, on the same
+commits as above (NodeGoat c5cb68a, DVNA 9ba473a, Juice Shop 9fdb1f8). Every shown patch was then read by
+hand against the code around it.
+
+| App | Findings (app / test) | Got a prompt | Template produced a patch | Verified and shown | Withheld (changed line holds a secret) | Fix-stage time |
+|---|---|---|---|---|---|---|
+| NodeGoat | 9 / 0 | 9 | 5 | 5 | 0 | 15 ms |
+| DVNA | 6 / 0 | 6 | 6 | 5 | 1 | 26 ms |
+| Juice Shop | 38 / 28 | 66 | 29 | 28 | 1 | 167 ms |
+
+No template-produced patch failed verification on these apps; every patch that is not shown was withheld
+because the line it changes contains a hardcoded secret, which Shipcheck never prints (so `before` could not
+match the real file). Secret findings (9 in app code, 26 in tests) never get a patch by design: the fix is
+rotating the key, and their prompt says so first. Scores, grades and finding ids are unchanged from the
+scan without fixes (NodeGoat 4 F, DVNA 27 F, Juice Shop 0 F).
+
+Shown patches by rule (app code): `inject.code` 4/5 (Juice Shop's `eval(code)` username SSTI has no clear
+intent, so no patch), `inject.sql` 7/7, `inject.nosql` 10/10, `inject.command` 1/1, `redirect.open` 2/3
+(Juice Shop's redirect already runs an allow-list check, so external redirects look intended: declined),
+`path.traversal` 2/2, `xss.dangerous-html` 10/11 (one code-fix snippet has no imports, so a sanitiser can't
+be imported), `config.cors` 1/1, `config.insecure-session` 1/3 (one withheld for its secret, NodeGoat's
+secret lives in another file), `auth.jwt` 0/1 (withheld: the key literal is on the changed line). Juice
+Shop's 9 patches in `data/static/codefixes` are challenge answer snippets, not running code.
+
+### Hand check of every shown patch
+
+| Patch | Fixes it? | Keeps behaviour? |
+|---|---|---|
+| NodeGoat `contributions.js` 32–34: `eval(req.body.x)` → `Number(req.body.x)` (×3) | Yes | Yes for numbers (decimals, `1e3` and hex parse as before); the existing `isNaN` check still rejects junk. Difference: an empty field now reads as 0 instead of being rejected, which the summary says |
+| NodeGoat `allocations-dao.js` 78: `$where` → `{ userId: parsedUserId, stocks: { $gt: Number(threshold) } }` | Yes | Yes: `parsedUserId` is already an integer, and JS compared `this.stocks > '5'` numerically, as `$gt: Number(…)` does |
+| NodeGoat `routes/index.js` 72: redirect only to same-site paths, else `/` | Yes | **No, for the one intended use:** the "Learning Resources" menu link sends `/learn?url=https://www.khanacademy.org/…`, which now lands on `/`. The follow-up says to use an origin allow-list if external targets are needed; a human has to pick it |
+| DVNA `appHandler.js` 39: `exec('ping -c 2 ' + address)` → `execFile('ping', ['-c', '2', address])` | Yes (shell injection) | Yes; the callback signature is the same. The follow-up warns that an address starting with `-` can still be read as a ping option |
+| DVNA `appHandler.js` 218: `serialize.unserialize(…)` → `JSON.parse(…)` | Yes | Yes for product lists (plain JSON); only payloads with embedded functions (the exploit) differ |
+| DVNA `appHandler.js` 11: `"… login='" + login + "'"` → `"… login=?"` + `replacements: [req.body.login]` | Yes | Yes; Sequelize quotes the value |
+| DVNA `server.js` 27: `cookie: { secure: false }` → `secure: process.env.NODE_ENV === 'production'` | Yes | Yes locally; in production behind a TLS proxy Express also needs `trust proxy` (a follow-up says so) |
+| DVNA `appHandler.js` 188: redirect only to same-site paths | Yes | Yes for the app (the scenario page is the only user of `?url=`) |
+| Juice Shop `login.ts` 34, `search.ts` 23 + 4 code-fix snippets: template SQL → `?` + `replacements` (LIKE values become `` `%${criteria}%` ``) | Yes | Yes for normal input (LIKE wildcards behave as before); the SQL-injection challenges can no longer be solved, which is the point |
+| Juice Shop `showProductReviews.ts` 36: `$where: 'this.product == ' + id` → `{ product: Number(id) }` | Yes | Yes: products are numeric ids, and `==` compared them numerically |
+| Juice Shop `trackOrder.ts` 18: `` $where: `this.orderId === '${id}'` `` → `{ orderId: String(id) }` | Yes | Yes |
+| Juice Shop `likeProductReviews.ts` (4 queries in one handler), `updateProductReviews.ts` + 5 snippets: `{ _id: id }` → `{ _id: String(id) }` | Yes | Yes for string ids, which is what the client sends; a numeric id field would need `Number()` (follow-up) |
+| Juice Shop `vulnCodeFixes.ts` 83, `vulnCodeSnippet.ts` 90: `path.basename` + resolved-root check, inserted before the `existsSync`/`stat` check so both the existence check and the read use the checked path | Yes | Yes for challenge keys (plain names); names with folders are refused |
+| Juice Shop `server.ts` 183: both `cors()` calls → `cors({ origin: allowedOrigins })` from `CORS_ORIGINS` | Yes | Same-origin use (how Juice Shop serves its front end) is unchanged; other sites are blocked until `CORS_ORIGINS` is set, as the follow-up says |
+| Juice Shop Angular components (9 sites) and `hacking-instructor/index.ts`: value wrapped in `DOMPurify.sanitize(…)` before `bypassSecurityTrustHtml` / `innerHTML` | Yes | Mostly: formatting, links and the captcha SVG survive DOMPurify's defaults. DOMPurify is not a Juice Shop dependency, so each patch carries "npm install dompurify" as a follow-up and won't build until it's added. Three of these sites were judged FPs above (app-authored HTML); sanitising them is harmless but unnecessary |
+
+Verdict: all 38 shown patches remove the vulnerability. 37 keep the app's behaviour for normal input; the
+NodeGoat redirect patch breaks the app's one intended external link. 10 of the 38 (the DOMPurify patches)
+need a new dependency installed before they build, which their follow-up says.
+
+### Limits of verification
+
+- It re-runs Shipcheck's own rules, so a patch is only as checked as the rule is precise. For
+  `path.traversal` the rule accepts any `basename(`/`startsWith(` in the function, so verification there
+  proves little beyond "it parses and adds no new finding"; the template's own root check is what fixes it.
+- It does not type-check or run anything. A TypeScript patch can parse yet fail `tsc` (the templates use
+  `process.env.X ?? ''` in `.ts` files to avoid the usual `string | undefined` error), and a dependency the
+  patch imports may not be installed (always a follow-up).
+- AI patches (`patchFromReplacement`) are verified on the captured function region alone, as a virtual
+  file: imports and other functions are not there, and the note says so.
+- "Keeps behaviour" above is a reading of the code, not a test run.

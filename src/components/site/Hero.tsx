@@ -13,8 +13,8 @@ export function Hero() {
             A security check for the code your AI wrote and you skimmed.
           </h1>
           <p className={styles.lead} data-enter style={{ "--d": 1 } as React.CSSProperties}>
-            Paste a public GitHub repo. Shipcheck runs deterministic rules over your JavaScript and TypeScript and
-            tells you, in plain English, which three things to fix before you ship.
+            Paste a public GitHub repo. Shipcheck runs deterministic rules over your JavaScript and TypeScript, tells
+            you in plain English which three things to fix first, and shows a patch only after a re-scan passes.
           </p>
           <p className={styles.fact} data-enter style={{ "--d": 2 } as React.CSSProperties}>
             <span className={styles.factMark} aria-hidden="true">
@@ -28,7 +28,7 @@ export function Hero() {
             <Button href="/scan" variant="primary" size="lg" icon={<ArrowIcon />}>
               Scan a repo
             </Button>
-            <Button href="/scan?example=nodegoat" variant="secondary" size="lg">
+            <Button href="/scan?example=demo" variant="secondary" size="lg">
               View an example report
             </Button>
           </div>

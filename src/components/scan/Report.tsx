@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { SEVERITY_ORDER, type Finding, type ScanResult, type Severity } from "@/engine/types";
+import { AiSettings } from "@/components/fix/AiSettings";
+import { FixProvider, useFix } from "@/components/fix/FixContext";
+import { FixSummary } from "@/components/fix/FixSummary";
+import { withAiPatches } from "@/components/fix/lib";
 import { FindingItem } from "./FindingItem";
 import { SeverityIcon, SeverityTag } from "./Severity";
 import { buildMarkdown } from "./markdown";
 import {
+  GITHUB_REPO_URL,
   SEVERITY_LABEL,
   commitUrl,
   findingAnchor,
@@ -30,8 +35,21 @@ interface Props {
   headingRef: Ref<HTMLHeadingElement>;
 }
 
-export function Report({ result, exampleLabel, onScanAnother, announce, headingRef }: Props) {
+export function Report(props: Props) {
+  return (
+    <FixProvider announce={props.announce}>
+      <ReportBody {...props} />
+      <AiSettings />
+    </FixProvider>
+  );
+}
+
+function ReportBody({ result: scanned, exampleLabel, onScanAnother, announce, headingRef }: Props) {
+  const { aiPatches } = useFix();
+  // Verified AI patches join the exports, the patch download and the pull request.
+  const result = useMemo(() => withAiPatches(scanned, aiPatches), [scanned, aiPatches]);
   const name = repoName(result);
+  const canOpenPr = !exampleLabel && GITHUB_REPO_URL.test(result.target);
   const commitHref = commitUrl(result);
 
   return (
@@ -88,9 +106,12 @@ export function Report({ result, exampleLabel, onScanAnother, announce, headingR
         <ReportActions result={result} exampleLabel={exampleLabel} onScanAnother={onScanAnother} announce={announce} />
       </header>
 
-      <ScorePanel result={result} />
+      <ScorePanel result={result}>
+        <FixSummary result={result} repoLabel={name} canOpenPr={canOpenPr} fileName={reportFileName(result, "patch")} />
+      </ScorePanel>
       <FixFirst result={result} />
-      <Findings result={result} announce={announce} />
+      {/* The finding list shows each finding's own patch; AI answers appear inside the finding. */}
+      <Findings result={scanned} fixed={fixedIds(result)} announce={announce} />
 
       {result.notes.length > 0 && (
         <aside className={styles.notes} aria-labelledby="notes-heading">
@@ -178,7 +199,7 @@ function ReportActions({
 
 const GRADE_CLASS: Record<ScanResult["grade"], string> = { A: "gA", B: "gB", C: "gC", D: "gD", F: "gF" };
 
-function ScorePanel({ result }: { result: ScanResult }) {
+function ScorePanel({ result, children }: { result: ScanResult; children?: ReactNode }) {
   const counts = scoredCounts(result);
   const total = SEVERITY_ORDER.reduce((n, s) => n + (counts[s] ?? 0), 0);
   const testCount = result.findings.filter((f) => f.inTestCode).length;
@@ -292,6 +313,7 @@ function ScorePanel({ result }: { result: ScanResult }) {
         </table>
         {!consistent && <p className={styles.fine}>The score never drops below 0, and repeated findings of one rule are capped.</p>}
       </div>
+      {children}
     </section>
   );
 }
@@ -327,6 +349,7 @@ function FixFirst({ result }: { result: ScanResult }) {
                 </span>
                 <SeverityTag severity={f.severity} compact />
                 {f.confidence === "medium" && <span className={styles.cardBadge}>Needs review</span>}
+                {f.patch?.verification?.verified && <span className={styles.fixedBadge}>Verified fix</span>}
               </div>
               <h3 className={styles.cardTitle}>{f.title}</h3>
               <p className={styles.cardLoc}>
@@ -341,7 +364,7 @@ function FixFirst({ result }: { result: ScanResult }) {
                   revealFinding(f.id);
                 }}
               >
-                See details and fix
+                {f.patch?.verification?.verified ? "See the verified fix" : "See details and fix"}
                 <span className={styles.srOnly}>: {f.title}</span>
                 <span aria-hidden="true">→</span>
               </a>
@@ -355,7 +378,11 @@ function FixFirst({ result }: { result: ScanResult }) {
 
 /* ----------------------------------------------------------------------------------------- */
 
-function Findings({ result, announce }: { result: ScanResult; announce: (m: string) => void }) {
+function fixedIds(result: ScanResult): ReadonlySet<string> {
+  return new Set(result.findings.filter((f) => f.patch?.verification?.verified).map((f) => f.id));
+}
+
+function Findings({ result, fixed, announce }: { result: ScanResult; fixed: ReadonlySet<string>; announce: (m: string) => void }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [sevFilter, setSevFilter] = useState<Set<Severity>>(() => new Set());
   const [famFilter, setFamFilter] = useState<Set<string>>(() => new Set());
@@ -554,7 +581,7 @@ function Findings({ result, announce }: { result: ScanResult; announce: (m: stri
                 </h3>
                 <ul className={styles.list}>
                   {list.map(({ f }) => (
-                    <FindingItem key={f.id} finding={f} expanded={expanded.has(f.id)} onToggle={toggle} />
+                    <FindingItem key={f.id} finding={f} fixed={fixed.has(f.id)} expanded={expanded.has(f.id)} onToggle={toggle} />
                   ))}
                 </ul>
               </div>

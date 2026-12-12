@@ -87,6 +87,13 @@
   white-space: nowrap;
 }
 
+.fixed {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .review {
   border-style: dashed;
 }

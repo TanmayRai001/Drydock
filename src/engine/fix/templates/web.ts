@@ -1,0 +1,249 @@
+/** xss.dangerous-html, xss.reflected, redirect.open and path.traversal templates. */
+import type * as t from "@babel/types";
+import { isCall, isFunction, isMember, keyName, memberPath, propName, stringValue, unwrap } from "../../detectors/code/ast";
+import { enclosingStatement, freshName, mentions, quote, responseName, src, walk, type Node } from "../ast";
+import type { Edit } from "../edit";
+import { dependencies, insertAtModuleScope, insertBeforeNode, insertBeforeStatement, locate, scopeOf, semi } from "./common";
+import { ensureBinding } from "./imports";
+import { stringParts } from "./sql";
+import type { Template, TemplateCtx } from "./types";
+
+/* ------------------------------------------------------- xss.dangerous-html */
+
+function htmlValue(n: Node): Node | null {
+  if (n.type === "JSXAttribute" && n.name.type === "JSXIdentifier" && n.name.name === "dangerouslySetInnerHTML") {
+    const v = n.value;
+    if (!v || v.type !== "JSXExpressionContainer") return null;
+    const obj = unwrap(v.expression as Node);
+    if (!obj || obj.type !== "ObjectExpression") return null;
+    const p = obj.properties.find((x) => x.type === "ObjectProperty" && keyName(x) === "__html") as t.ObjectProperty | undefined;
+    return p ? (p.value as Node) : null;
+  }
+  if (n.type === "AssignmentExpression" && n.operator === "=" && isMember(n.left as Node)) {
+    const prop = propName(n.left as t.MemberExpression);
+    return prop === "innerHTML" || prop === "outerHTML" ? (n.right as Node) : null;
+  }
+  if (isCall(n)) {
+    const c = unwrap(n.callee as Node);
+    if (!c || !isMember(c)) return null;
+    const p = memberPath(c)?.join(".") ?? "";
+    const name = propName(c);
+    if (p === "document.write" || p === "document.writeln" || p === "window.document.write") return (n.arguments[0] as Node) ?? null;
+    if (name === "insertAdjacentHTML") return (n.arguments[1] as Node) ?? null;
+    if (name === "bypassSecurityTrustHtml") return (n.arguments[0] as Node) ?? null;
+  }
+  return null;
+}
+
+export const dangerousHtmlTemplate: Template = (ctx) => {
+  const loc = locate(ctx, (n) => htmlValue(n) !== null);
+  if (!loc) return null;
+  const value = htmlValue(loc.node);
+  if (!value || value.type === "SpreadElement") return null;
+  const deps = dependencies(ctx.files, ctx.file.path);
+  const already = ["isomorphic-dompurify", "dompurify"].find((m) => ensureBinding(ctx, { module: m, kind: "default", name: "DOMPurify" })?.added === false);
+  const serverSide = !/^\s*["']use client["']/m.test(ctx.content) && (/^(src\/)?(app|pages\/api|server|routes|api)\//.test(ctx.file.path) || /require\(\s*["']express["']\)|from\s+["']express["']/.test(ctx.content));
+  const mod = already ?? (deps.has("isomorphic-dompurify") ? "isomorphic-dompurify" : deps.has("dompurify") ? "dompurify" : serverSide ? "isomorphic-dompurify" : "dompurify");
+  // A plain browser script (no modules) can't import the sanitizer.
+  if (!already && !ctx.style.esm && !/\brequire\s*\(/.test(ctx.content)) return null;
+  const b = ensureBinding(ctx, { module: mod, kind: "default", name: "DOMPurify" });
+  if (!b) return null;
+  const edits: Edit[] = [...b.edits, { start: value.start ?? 0, end: value.end ?? 0, text: `${b.expr}.sanitize(${src(ctx.content, value)})` }];
+  const installed = deps.has(mod);
+  return {
+    edits,
+    summary: "Cleans the HTML with DOMPurify before it is rendered, so script tags and event-handler attributes are removed while normal formatting stays.",
+    followUps: installed ? [] : [`Install the sanitizer: npm install ${mod} (it is not in your package.json yet, so this patch won't run until you add it).`],
+  };
+};
+
+/* ----------------------------------------------------------- xss.reflected */
+
+function escapeHelper(ctx: TemplateCtx, name: string): string[] {
+  const s = semi(ctx.style);
+  const i = ctx.style.indent;
+  const map = `{ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }`;
+  const sig = ctx.style.ts ? `function ${name} (value: unknown): string {` : `function ${name}(value) {`;
+  const cast = ctx.style.ts ? ` as Record<string, string>` : "";
+  return [
+    `/** Escapes text for safe use inside HTML. */`,
+    sig,
+    `${i}return String(value).replace(/[&<>"']/g, (c) => (${map}${cast})[c])${s}`,
+    `}`,
+  ];
+}
+
+export const reflectedTemplate: Template = (ctx) => {
+  const loc = locate(ctx, (n) => {
+    if (isCall(n)) {
+      const c = unwrap(n.callee as Node);
+      return !!c && isMember(c) && ["send", "write", "end"].includes(propName(c) ?? "");
+    }
+    return n.type === "AssignmentExpression" && memberPath(n.left as Node)?.join(".") === "ctx.body";
+  });
+  if (!loc) return null;
+  const value = (isCall(loc.node) ? loc.node.arguments[0] : (loc.node as t.AssignmentExpression).right) as Node | undefined;
+  if (!value || value.type === "SpreadElement") return null;
+  const labels = (ctx.finding.flow ?? []).filter((s) => s.kind !== "sink").map((s) => s.label.replace(/[…\s]+$/, "")).filter((l) => l.length > 0);
+  if (labels.length === 0) return null;
+  const tainted = (e: Node) => {
+    const s = src(ctx.content, e);
+    return labels.some((l) => (/^[\w$]+$/.test(l) ? mentions(s, l) : s.includes(l)));
+  };
+  // Reuse an escape helper the file already has.
+  const existing = ["escapeHtml", "escapeHTML", "htmlEscape", "escape"].find((n) => new RegExp(`function\\s+${n}\\b|(const|let|var)\\s+${n}\\s*=|import[^;]*\\b${n}\\b[^;]*from|\\b${n}\\s*=\\s*require\\(`).test(ctx.content));
+  const name = existing ?? freshName(ctx.content, "escapeHtml");
+  const edits: Edit[] = [];
+  const parts = stringParts(value);
+  const targets: Node[] = [];
+  if (parts && parts.some((p) => "expr" in p)) {
+    for (const p of parts) if ("expr" in p && tainted(p.expr)) targets.push(p.expr);
+  } else if (tainted(value)) targets.push(value);
+  if (targets.length === 0) return null;
+  for (const e of targets) edits.push({ start: e.start ?? 0, end: e.end ?? 0, text: `${name}(${src(ctx.content, e)})` });
+  if (!existing) {
+    const helper = insertAtModuleScope(ctx, loc, escapeHelper(ctx, name));
+    if (!helper) return null;
+    edits.push(helper);
+  }
+  return {
+    edits,
+    summary: `HTML-escapes the user value${targets.length > 1 ? "s" : ""} before ${targets.length > 1 ? "they go" : "it goes"} into the response, so text like <script> is shown as text instead of running.`,
+    followUps: [],
+  };
+};
+
+/* ----------------------------------------------------------- redirect.open */
+
+function noCalls(n: Node): boolean {
+  let ok = true;
+  walk(n, (x) => {
+    if (isCall(x) || x.type === "NewExpression" || x.type === "AssignmentExpression" || x.type === "UpdateExpression") ok = false;
+  });
+  return ok;
+}
+
+export const redirectTemplate: Template = (ctx) => {
+  // A guard (allow-list) in the handler means external redirects may be intended: leave it to a human.
+  if (ctx.finding.confidence !== "high") return null;
+  const loc = locate(ctx, (n) => {
+    if (!isCall(n)) return false;
+    const c = unwrap(n.callee as Node);
+    return !!c && ((isMember(c) && propName(c) === "redirect") || (c.type === "Identifier" && c.name === "redirect"));
+  });
+  if (!loc) return null;
+  const call = loc.node as t.CallExpression;
+  const callee = unwrap(call.callee as Node);
+  const isNext = callee?.type === "Identifier" || /^(NextResponse|Response)\.redirect$/.test(memberPath(callee)?.join(".") ?? "");
+  const target = (isNext ? call.arguments[0] : call.arguments[call.arguments.length - 1]) as Node | undefined;
+  if (!target || target.type === "SpreadElement" || !noCalls(target)) return null;
+  // NextResponse.redirect needs an absolute URL; that is a different fix.
+  if (/^(NextResponse|Response)\.redirect$/.test(memberPath(callee)?.join(".") ?? "")) return null;
+  const q = ctx.style.quote;
+  const RE = "/^\\/(?![\\/\\\\])/";
+  const edits: Edit[] = [];
+  let v: string;
+  if (unwrap(target)?.type === "Identifier") v = src(ctx.content, target);
+  else {
+    v = freshName(src(ctx.content, scopeOf(loc)), "redirectTarget");
+    const ins = insertBeforeStatement(ctx, loc, [
+      `// Only same-site paths such as "/account": "//evil.example" and "/\\evil.example" are other sites.`,
+      `const ${v} = String(${src(ctx.content, target)})${semi(ctx.style)}`,
+    ]);
+    if (!ins) return null;
+    edits.push(ins);
+  }
+  edits.push({ start: target.start ?? 0, end: target.end ?? 0, text: `${RE}.test(${v}) ? ${v} : ${q}/${q}` });
+  return {
+    edits,
+    summary: "Only follows the redirect when the target is a path on this site (starts with a single \"/\"); anything else, such as a full URL to another site, goes to \"/\" instead.",
+    followUps: ["If you need to redirect to a few external sites, compare the full origin against an allow-list instead."],
+  };
+};
+
+/* ---------------------------------------------------------- path.traversal */
+
+const FS_CALLS = new Set([
+  "readFile", "readFileSync", "createReadStream", "readdir", "readdirSync", "open", "openSync", "writeFile", "writeFileSync",
+  "appendFile", "appendFileSync", "createWriteStream", "unlink", "unlinkSync", "rm", "rmSync", "sendFile", "download", "stat", "statSync",
+]);
+
+export const pathTemplate: Template = (ctx) => {
+  const loc = locate(ctx, (n) => isCall(n) && FS_CALLS.has((() => {
+    const c = unwrap(n.callee as Node);
+    return c?.type === "Identifier" ? c.name : c && isMember(c) ? propName(c) ?? "" : "";
+  })()));
+  if (!loc) return null;
+  const call = loc.node as t.CallExpression;
+  const arg = call.arguments[0] as Node | undefined;
+  if (!arg || arg.type === "SpreadElement") return null;
+  const argText = src(ctx.content, arg);
+  const pathB = ensureBinding(ctx, { module: "path", kind: "default", name: "path" });
+  if (!pathB) return null;
+  const P = pathB.expr;
+  const q = ctx.style.quote;
+
+  // 1) "dir/" + name + ".ext"   2) path.join(base, ..., name)
+  let baseExpr: string | null = null;
+  let nameExpr: Node | null = null;
+  let suffix = "";
+  const parts = stringParts(arg);
+  if (parts) {
+    const exprs = parts.filter((p) => "expr" in p) as { expr: Node }[];
+    if (exprs.length !== 1) return null;
+    const i = parts.findIndex((p) => "expr" in p);
+    const before = parts.slice(0, i).map((p) => (p as { text: string }).text).join("");
+    suffix = parts.slice(i + 1).map((p) => (p as { text: string }).text).join("");
+    if (!/\/$/.test(before) || /[\/\\]/.test(suffix)) return null;
+    baseExpr = `${P}.resolve(${quote(before, ctx.style)})`;
+    nameExpr = exprs[0].expr;
+  } else {
+    const u = unwrap(arg);
+    const p = u && isCall(u) ? memberPath(u.callee as Node)?.join(".") : null;
+    if (!u || !isCall(u) || (p !== "path.join" && p !== "path.resolve") || u.arguments.length < 2) return null;
+    const last = u.arguments[u.arguments.length - 1] as Node;
+    const baseArgs = u.arguments.slice(0, -1) as Node[];
+    if (!baseArgs.every((a) => stringValue(a) !== null || (a.type === "Identifier" && /^(__dirname|[A-Z][A-Z0-9_]*)$/.test(a.name)) || memberPath(a)?.join(".") === "process.cwd")) return null;
+    baseExpr = `${P}.resolve(${baseArgs.map((a) => src(ctx.content, a)).join(", ")})`;
+    nameExpr = last;
+  }
+  if (!nameExpr) return null;
+  const scopeText = src(ctx.content, scopeOf(loc));
+  const base = freshName(scopeText, "baseDir");
+  const file = freshName(scopeText, "filePath");
+  const res = responseName(loc.parents);
+  const fail = res && mentions(scopeText, res) ? `return ${res}.status(400).send(${q}Invalid file name${q})` : `throw new Error(${q}Invalid file name${q})`;
+  const s = semi(ctx.style);
+  const nameText = `${P}.basename(String(${src(ctx.content, nameExpr)}))${suffix ? ` + ${quote(suffix, ctx.style)}` : ""}`;
+  // Insert before the outermost statement of this function that uses the same path expression
+  // (e.g. `if (fs.existsSync(p)) { read(p) }`), so every use reads the checked path.
+  const es = enclosingStatement(loc.node, loc.parents);
+  if (!es) return null;
+  let stmt = es.stmt;
+  const uses = (n: Node) => src(ctx.content, n).split(argText).length - 1;
+  for (let i = loc.parents.length - 1; i > 0; i--) {
+    const p = loc.parents[i];
+    if (isFunction(p)) break;
+    const container = loc.parents[i - 1];
+    if (/Statement$/.test(p.type) && ["BlockStatement", "Program", "SwitchCase"].includes(container.type) && uses(p) > uses(stmt)) stmt = p;
+  }
+  const ins = insertBeforeNode(ctx, stmt, [
+    `const ${base} = ${baseExpr}${s}`,
+    `const ${file} = ${P}.resolve(${base}, ${nameText})${s}`,
+    `if (!${file}.startsWith(${base} + ${P}.sep)) ${fail}${s}`,
+  ]);
+  if (!ins) return null;
+  const edits: Edit[] = [...pathB.edits, ins];
+  walk(stmt, (n) => {
+    if (n !== arg && n.type === arg.type && n.start !== arg.start && src(ctx.content, n) === argText) {
+      edits.push({ start: n.start ?? 0, end: n.end ?? 0, text: file });
+      return false;
+    }
+  });
+  edits.push({ start: arg.start ?? 0, end: arg.end ?? 0, text: file });
+  return {
+    edits,
+    summary: `Keeps only the file name part of the user value (path.basename), builds the full path inside the intended folder and refuses the request if the result still points outside it. Names with sub-folders are now refused.`,
+    followUps: [],
+  };
+};

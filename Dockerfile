@@ -1,0 +1,55 @@
+# Shipcheck: one container that serves the site and runs scans.
+#
+#   docker build -t shipcheck .
+#   docker run --rm -p 3000:3000 -e SHIPCHECK_PROXY_HOPS=1 shipcheck
+#
+# The scanner shells out to `git` to clone public repos, so the runtime image includes git.
+# No secrets are baked in: configuration comes from environment variables at run time
+# (see docs/DEPLOY.md). Never set SHIPCHECK_ALLOW_LOCAL on a public server.
+
+# ---- 1. Install all dependencies (dev ones are needed to build) ----
+FROM node:22-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+# --ignore-scripts: no dependency install scripts run during the build.
+RUN npm ci --ignore-scripts --no-audit --no-fund
+
+# ---- 2. Build, then drop dev dependencies ----
+FROM node:22-slim AS build
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build \
+  && npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
+  && rm -rf .next/cache
+
+# ---- 3. Runtime ----
+FROM node:22-slim AS run
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+WORKDIR /app
+# Only what `next start` needs. Owned by root and read-only for the app user, except .next,
+# which Next.js writes its cache into.
+COPY --from=build /app/package.json /app/next.config.ts ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/public ./public
+COPY --from=build --chown=node:node /app/.next ./.next
+
+# The image's built-in unprivileged user. Clones go to the system temp folder (/tmp).
+USER node
+
+EXPOSE 3000
+
+# Uses Node's fetch, so no curl in the image.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+CMD ["sh", "-c", "exec node_modules/.bin/next start -H \"$HOSTNAME\" -p \"$PORT\""]

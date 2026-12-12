@@ -8,6 +8,7 @@ import { Nav } from "@/components/site/Nav";
 import { PlainEnglish } from "@/components/site/PlainEnglish";
 import { Roadmap } from "@/components/site/Roadmap";
 import { RuleFamilies } from "@/components/site/RuleFamilies";
+import { VerifiedFix } from "@/components/site/VerifiedFix";
 
 export default function Home() {
   return (
@@ -18,6 +19,7 @@ export default function Home() {
         <RuleFamilies />
         <HistorySecrets />
         <PlainEnglish />
+        <VerifiedFix />
         <HowItWorks />
         <LocalHosted />
         <Roadmap />

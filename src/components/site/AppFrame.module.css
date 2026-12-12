@@ -491,19 +491,70 @@
   padding: 0 2px;
 }
 
-.findingFoot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+/* ---- Verified patch row ---- */
+.patch {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--line-soft);
-  color: var(--ink-2);
-  font-size: 12.5px;
+  display: grid;
+  gap: 2px;
 }
 
-.findingFoot code {
+.patchHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink);
+  white-space: nowrap;
+}
+
+.verifiedMark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.patchHead .cwe {
+  margin-left: auto;
+}
+
+.diffLine {
+  display: block;
+  padding: 1px 8px;
+  border-radius: 2px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.diffSign {
+  display: inline-block;
+  width: 2ch;
+  user-select: none;
+}
+
+.del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-ink);
+}
+
+.add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-ink);
 }
 
 .cwe {
@@ -639,9 +690,13 @@
   .kind {
     visibility: hidden;
   }
-  .path code {
+  .path code,
+  .diffLine {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  .patchHead .cwe {
+    display: none;
   }
   .secret {
     flex-wrap: wrap;

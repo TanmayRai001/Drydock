@@ -1,4 +1,4 @@
-/** Roadmap: what works today (verified marks) and what is next (clearly labelled, not current features). */
+/** Roadmap: what works today (verified marks) and what is next (clearly labelled, not built yet). */
 import s from "./Section.module.css";
 import styles from "./Roadmap.module.css";
 
@@ -6,25 +6,26 @@ const NOW = [
   "Scan of any public GitHub repo",
   "Code rules plus secret detection",
   "Git history hunt, last 20 commits",
-  "Score with its deductions explained",
-  "Three findings to fix first",
-  "Blast radius in plain English",
-  "Traced attack paths",
+  "Score with its math shown, three fixes first",
+  "Plain-English blast radius, traced attack paths",
+  "Verified patches, re-scanned before they show",
+  "Fix PR on repos you own",
+  "AI explanations, optional: a local model or your own key",
   "Local mode, open source, $0",
 ];
 
 const NEXT = [
   {
-    title: "Verified patches",
-    body: "A red and green diff, shown only if a re-scan of the patched code comes back clean.",
+    title: "Python support",
+    body: "The same rule families for Flask, Django and FastAPI apps. Today Shipcheck reads JavaScript and TypeScript only.",
   },
   {
-    title: "Fix PR",
-    body: "Open the verified patch as a pull request, on repos you own.",
+    title: "GitHub App",
+    body: "Install once on a repo and get a report on every push, without pasting a URL.",
   },
   {
-    title: "AI explanations",
-    body: "Optional, through a local model or your own key. Rules still decide what is a bug.",
+    title: "CI check",
+    body: "Run the scan in your pipeline and fail the build on a new critical finding.",
   },
 ];
 

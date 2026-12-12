@@ -11,6 +11,7 @@ import { scanHistory } from "./detectors/history";
 import { detectSecrets, scrubFindings } from "./detectors/secrets";
 import { acquireTarget, runGit, ShipcheckError, type AcquireOptions } from "./fetch";
 import { collectFiles } from "./files";
+import { attachFixesAsync } from "./fix";
 import { RULES } from "./rules/catalog";
 import { pickTop, scoreFindings, sortFindings } from "./score";
 import type { Finding, ScanContext, ScanOptions, ScanResult, ScanStage } from "./types";
@@ -21,6 +22,8 @@ export type { ShipcheckErrorCode } from "./fetch";
 const DEFAULT_HISTORY_DEPTH = 20;
 /** Time the code checks may take before remaining files are skipped (with a note). */
 const DEFAULT_CODE_BUDGET_MS = 60_000;
+/** Time patch generation may take before remaining findings get a prompt only (with a note). */
+const DEFAULT_FIX_BUDGET_MS = 20_000;
 /** Findings listed in one result. The score still counts every finding. */
 export const MAX_LISTED_FINDINGS = 500;
 
@@ -169,8 +172,22 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
   // Redaction is done by each detector; this re-checks every finding whatever produced it.
   scrubFindings(unique, collected.files, secretLiterals);
   const sorted = sortFindings(unique);
+  let listed = sorted.slice(0, MAX_LISTED_FINDINGS);
+  // Context, fix prompts and verified patches for the listed findings. Failures become notes.
+  checkAborted(signal);
+  try {
+    const fixed = await attachFixesAsync(collected.files, listed, {
+      secretLiterals,
+      signal,
+      budgetMs: Math.min(DEFAULT_FIX_BUDGET_MS, opts.codeBudgetMs ?? DEFAULT_FIX_BUDGET_MS),
+    });
+    listed = fixed.findings;
+    notes.push(...fixed.notes);
+  } catch (e) {
+    if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
+    notes.push(`Fix suggestions could not be prepared (${errMessage(e)}).`);
+  }
   const { score, grade, deductions, counts } = scoreFindings(sorted);
-  const listed = sorted.slice(0, MAX_LISTED_FINDINGS);
   if (sorted.length > listed.length) {
     notes.push(`Only the ${listed.length} most important of ${sorted.length} findings are listed. The score and counts include all of them.`);
   }

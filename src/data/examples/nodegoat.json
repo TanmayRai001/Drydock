@@ -107,7 +107,32 @@
           "line": 32,
           "code": "const preTax = eval(req.body.preTax);"
         }
-      ]
+      ],
+      "context": {
+        "startLine": 28,
+        "endLine": 76,
+        "code": "    this.handleContributionsUpdate = (req, res, next) => {\n\n        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n\n        /*\n        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n        const preTax = parseInt(req.body.preTax);\n        const afterTax = parseInt(req.body.afterTax);\n        const roth = parseInt(req.body.roth);\n        */\n        const {\n            userId\n        } = req.session;\n\n        //validate contributions\n        const validations = [isNaN(preTax), isNaN(afterTax), isNaN(roth), preTax < 0, afterTax < 0, roth < 0];\n        const isInvalid = validations.some(validation => validation);\n        if (isInvalid) {\n            return res.render(\"contributions\", {\n                updateError: \"Invalid contribution percentages\",\n                userId,\n                environmentalScripts\n            });\n        }\n        // Prevent more than 30% contributions\n        if (preTax + afterTax + roth > 30) {\n            return res.render(\"contributions\", {\n                updateError: \"Contribution percentages cannot exceed 30 %\",\n                userId,\n                environmentalScripts\n            });\n        }\n\n        contributionsDAO.update(userId, preTax, afterTax, roth, (err, contributions) => {\n\n            if (err) return next(err);\n\n            contributions.updateSuccess = true;\n            return res.render(\"contributions\", {\n                ...contributions,\n                environmentalScripts\n            });\n        });\n\n    };"
+      },
+      "fixPrompt": "Fix a security issue in app/routes/contributions.js, line 32.\n\nProblem: eval() runs req.body.preTax as code. eval, new Function, string timers and the vm module turn text into running code. If that text is not fixed in your code, whoever controls it controls your program.\nUser input `req.body.preTax` (line 32) reaches `eval()` (line 32).\n\nWhat to do: Remove the eval-style call. If the value is a number, parse it with Number()/parseInt(x, 10) and reject NaN; if it is data, use JSON.parse; otherwise use a safe parser for the format.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "560c3d7fad0f",
+        "file": "app/routes/contributions.js",
+        "source": "rule",
+        "startLine": 29,
+        "endLine": 35,
+        "before": "\n        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n",
+        "after": "\n        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = Number(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n",
+        "diff": "--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -29,7 +29,7 @@\n \n         /*jslint evil: true */\n         // Insecure use of eval() to parse inputs\n-        const preTax = eval(req.body.preTax);\n+        const preTax = Number(req.body.preTax);\n         const afterTax = eval(req.body.afterTax);\n         const roth = eval(req.body.roth);\n \n",
+        "summary": "Reads preTax with Number() instead of eval(), so the request can only supply a number, never code. The existing isNaN check still rejects anything that isn't a number. An empty value now reads as 0.",
+        "followUps": [],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
     },
     {
       "id": "ad0b0bacd70e",
@@ -169,7 +194,32 @@
           "line": 33,
           "code": "const afterTax = eval(req.body.afterTax);"
         }
-      ]
+      ],
+      "context": {
+        "startLine": 28,
+        "endLine": 76,
+        "code": "    this.handleContributionsUpdate = (req, res, next) => {\n\n        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n\n        /*\n        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n        const preTax = parseInt(req.body.preTax);\n        const afterTax = parseInt(req.body.afterTax);\n        const roth = parseInt(req.body.roth);\n        */\n        const {\n            userId\n        } = req.session;\n\n        //validate contributions\n        const validations = [isNaN(preTax), isNaN(afterTax), isNaN(roth), preTax < 0, afterTax < 0, roth < 0];\n        const isInvalid = validations.some(validation => validation);\n        if (isInvalid) {\n            return res.render(\"contributions\", {\n                updateError: \"Invalid contribution percentages\",\n                userId,\n                environmentalScripts\n            });\n        }\n        // Prevent more than 30% contributions\n        if (preTax + afterTax + roth > 30) {\n            return res.render(\"contributions\", {\n                updateError: \"Contribution percentages cannot exceed 30 %\",\n                userId,\n                environmentalScripts\n            });\n        }\n\n        contributionsDAO.update(userId, preTax, afterTax, roth, (err, contributions) => {\n\n            if (err) return next(err);\n\n            contributions.updateSuccess = true;\n            return res.render(\"contributions\", {\n                ...contributions,\n                environmentalScripts\n            });\n        });\n\n    };"
+      },
+      "fixPrompt": "Fix a security issue in app/routes/contributions.js, line 33.\n\nProblem: eval() runs req.body.afterTax as code. eval, new Function, string timers and the vm module turn text into running code. If that text is not fixed in your code, whoever controls it controls your program.\nUser input `req.body.afterTax` (line 33) reaches `eval()` (line 33).\n\nWhat to do: Remove the eval-style call. If the value is a number, parse it with Number()/parseInt(x, 10) and reject NaN; if it is data, use JSON.parse; otherwise use a safe parser for the format.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "ad0b0bacd70e",
+        "file": "app/routes/contributions.js",
+        "source": "rule",
+        "startLine": 30,
+        "endLine": 36,
+        "before": "        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n\n        /*",
+        "after": "        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = Number(req.body.afterTax);\n        const roth = eval(req.body.roth);\n\n        /*",
+        "diff": "--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -30,7 +30,7 @@\n         /*jslint evil: true */\n         // Insecure use of eval() to parse inputs\n         const preTax = eval(req.body.preTax);\n-        const afterTax = eval(req.body.afterTax);\n+        const afterTax = Number(req.body.afterTax);\n         const roth = eval(req.body.roth);\n \n         /*\n",
+        "summary": "Reads afterTax with Number() instead of eval(), so the request can only supply a number, never code. The existing isNaN check still rejects anything that isn't a number. An empty value now reads as 0.",
+        "followUps": [],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
     },
     {
       "id": "74f1f74024c0",
@@ -231,7 +281,32 @@
           "line": 34,
           "code": "const roth = eval(req.body.roth);"
         }
-      ]
+      ],
+      "context": {
+        "startLine": 28,
+        "endLine": 76,
+        "code": "    this.handleContributionsUpdate = (req, res, next) => {\n\n        /*jslint evil: true */\n        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n\n        /*\n        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n        const preTax = parseInt(req.body.preTax);\n        const afterTax = parseInt(req.body.afterTax);\n        const roth = parseInt(req.body.roth);\n        */\n        const {\n            userId\n        } = req.session;\n\n        //validate contributions\n        const validations = [isNaN(preTax), isNaN(afterTax), isNaN(roth), preTax < 0, afterTax < 0, roth < 0];\n        const isInvalid = validations.some(validation => validation);\n        if (isInvalid) {\n            return res.render(\"contributions\", {\n                updateError: \"Invalid contribution percentages\",\n                userId,\n                environmentalScripts\n            });\n        }\n        // Prevent more than 30% contributions\n        if (preTax + afterTax + roth > 30) {\n            return res.render(\"contributions\", {\n                updateError: \"Contribution percentages cannot exceed 30 %\",\n                userId,\n                environmentalScripts\n            });\n        }\n\n        contributionsDAO.update(userId, preTax, afterTax, roth, (err, contributions) => {\n\n            if (err) return next(err);\n\n            contributions.updateSuccess = true;\n            return res.render(\"contributions\", {\n                ...contributions,\n                environmentalScripts\n            });\n        });\n\n    };"
+      },
+      "fixPrompt": "Fix a security issue in app/routes/contributions.js, line 34.\n\nProblem: eval() runs req.body.roth as code. eval, new Function, string timers and the vm module turn text into running code. If that text is not fixed in your code, whoever controls it controls your program.\nUser input `req.body.roth` (line 34) reaches `eval()` (line 34).\n\nWhat to do: Remove the eval-style call. If the value is a number, parse it with Number()/parseInt(x, 10) and reject NaN; if it is data, use JSON.parse; otherwise use a safe parser for the format.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "74f1f74024c0",
+        "file": "app/routes/contributions.js",
+        "source": "rule",
+        "startLine": 31,
+        "endLine": 37,
+        "before": "        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = eval(req.body.roth);\n\n        /*\n        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval",
+        "after": "        // Insecure use of eval() to parse inputs\n        const preTax = eval(req.body.preTax);\n        const afterTax = eval(req.body.afterTax);\n        const roth = Number(req.body.roth);\n\n        /*\n        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval",
+        "diff": "--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -31,7 +31,7 @@\n         // Insecure use of eval() to parse inputs\n         const preTax = eval(req.body.preTax);\n         const afterTax = eval(req.body.afterTax);\n-        const roth = eval(req.body.roth);\n+        const roth = Number(req.body.roth);\n \n         /*\n         //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n",
+        "summary": "Reads roth with Number() instead of eval(), so the request can only supply a number, never code. The existing isNaN check still rejects anything that isn't a number. An empty value now reads as 0.",
+        "followUps": [],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
     },
     {
       "id": "b73ac4998770",
@@ -324,7 +399,13 @@
       ],
       "evidence": "-----BEGIN RSA PRIVATE KEY----- (816 characters of key material, redacted)",
       "inTestCode": false,
-      "confidence": "high"
+      "confidence": "high",
+      "context": {
+        "startLine": 1,
+        "endLine": 7,
+        "code": "-----BEGIN RSA PRIVATE KEY-----\nMIIC••••••••••••••••\n••••••••••••••••\n••••••••••••••••\n••••••••••••••••\n••••••••••••••••\n••••••••••••••••"
+      },
+      "fixPrompt": "Fix a security issue in artifacts/cert/server.key, line 1.\n\nProblem: RSA private key in a committed key file. A credential is written directly into a file that is committed to git. Public repositories are scraped by bots within minutes of a push, and private ones leak through forks, logs and laptops. The key also stays in git history even after the line is removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- After rotating, optionally purge the old value from git history with git filter-repo.\n\nWhat to do: Replace the hardcoded value with an environment variable read on the server (process.env.NAME), and make sure the value is not committed anywhere else.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
     },
     {
       "id": "3f28bcb83ca1",
@@ -372,7 +453,34 @@
       ],
       "inTestCode": false,
       "confidence": "medium",
-      "evidence": "$where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`"
+      "evidence": "$where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`",
+      "context": {
+        "startLine": 60,
+        "endLine": 84,
+        "code": "        const searchCriteria = () => {\n\n            if (threshold) {\n                /*\n                // Fix for A1 - 2 NoSQL Injection - escape the threshold parameter properly\n                // Fix this NoSQL Injection which doesn't sanitze the input parameter 'threshold' and allows attackers\n                // to inject arbitrary javascript code into the NoSQL query:\n                // 1. 0';while(true){}'\n                // 2. 1'; return 1 == '1\n                // Also implement fix in allocations.html for UX.                             \n                const parsedThreshold = parseInt(threshold, 10);\n                \n                if (parsedThreshold >= 0 && parsedThreshold <= 99) {\n                    return {$where: `this.userId == ${parsedUserId} && this.stocks > ${parsedThreshold}`};\n                }\n                throw `The user supplied threshold: ${parsedThreshold} was not valid.`;\n                */\n                return {\n                    $where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`\n                };\n            }\n            return {\n                userId: parsedUserId\n            };\n        };"
+      },
+      "fixPrompt": "Fix a security issue in app/data/allocations-dao.js, line 78.\n\nProblem: MongoDB $where code built by inserting threshold. The database filter is built from request data. A JSON body or query string can contain objects like {\"$ne\": null} instead of a plain string, and $where runs the string you give it as JavaScript inside MongoDB.\n\nWhat to do: Stop request data from becoming part of the query structure: pick the exact fields you expect and force their type (String()/Number()), and replace any $where string with normal query operators.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "3f28bcb83ca1",
+        "file": "app/data/allocations-dao.js",
+        "source": "rule",
+        "startLine": 75,
+        "endLine": 81,
+        "before": "                throw `The user supplied threshold: ${parsedThreshold} was not valid.`;\n                */\n                return {\n                    $where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`\n                };\n            }\n            return {",
+        "after": "                throw `The user supplied threshold: ${parsedThreshold} was not valid.`;\n                */\n                return {\n                    userId: parsedUserId, stocks: { $gt: Number(threshold) }\n                };\n            }\n            return {",
+        "diff": "--- a/app/data/allocations-dao.js\n+++ b/app/data/allocations-dao.js\n@@ -75,7 +75,7 @@\n                 throw `The user supplied threshold: ${parsedThreshold} was not valid.`;\n                 */\n                 return {\n-                    $where: `this.userId == ${parsedUserId} && this.stocks > '${threshold}'`\n+                    userId: parsedUserId, stocks: { $gt: Number(threshold) }\n                 };\n             }\n             return {\n",
+        "summary": "Replaces the $where JavaScript string with the same comparison written as normal MongoDB query operators, so request data is only ever compared, never run as code.",
+        "followUps": [
+          "Check the field types: the patch reads values compared with < or > as numbers and quoted values as strings, matching how the old JavaScript compared them."
+        ],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
     },
     {
       "id": "14a424109920",
@@ -434,7 +542,34 @@
           "line": 72,
           "code": "return res.redirect(req.query.url);"
         }
-      ]
+      ],
+      "context": {
+        "startLine": 70,
+        "endLine": 73,
+        "code": "    app.get(\"/learn\", isLoggedIn, (req, res) => {\n        // Insecure way to handle redirects by taking redirect url from query string\n        return res.redirect(req.query.url);\n    });"
+      },
+      "fixPrompt": "Fix a security issue in app/routes/index.js, line 72.\n\nProblem: Redirect target taken from req.query.url. The redirect destination comes from the request, so anyone can choose where your site sends the user, including other domains.\nUser input `req.query.url` (line 72) reaches `res.redirect(…)` (line 72).\n\nWhat to do: Only redirect to same-site paths: accept the target only if it starts with a single \"/\" (not \"//\" or \"/\\\"), otherwise redirect to \"/\". Keep any existing allow-list of external URLs, but compare whole origins rather than prefixes.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.",
+      "patch": {
+        "findingId": "14a424109920",
+        "file": "app/routes/index.js",
+        "source": "rule",
+        "startLine": 69,
+        "endLine": 75,
+        "before": "    // Handle redirect for learning resources link\n    app.get(\"/learn\", isLoggedIn, (req, res) => {\n        // Insecure way to handle redirects by taking redirect url from query string\n        return res.redirect(req.query.url);\n    });\n\n    // Research Page",
+        "after": "    // Handle redirect for learning resources link\n    app.get(\"/learn\", isLoggedIn, (req, res) => {\n        // Insecure way to handle redirects by taking redirect url from query string\n        // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n        const redirectTarget = String(req.query.url);\n        return res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n    });\n\n    // Research Page",
+        "diff": "--- a/app/routes/index.js\n+++ b/app/routes/index.js\n@@ -69,7 +69,9 @@\n     // Handle redirect for learning resources link\n     app.get(\"/learn\", isLoggedIn, (req, res) => {\n         // Insecure way to handle redirects by taking redirect url from query string\n-        return res.redirect(req.query.url);\n+        // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+        const redirectTarget = String(req.query.url);\n+        return res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n     });\n \n     // Research Page\n",
+        "summary": "Only follows the redirect when the target is a path on this site (starts with a single \"/\"); anything else, such as a full URL to another site, goes to \"/\" instead.",
+        "followUps": [
+          "If you need to redirect to a few external sites, compare the full origin against an allow-list instead."
+        ],
+        "verification": {
+          "parses": true,
+          "findingGone": true,
+          "newFindings": 0,
+          "verified": true,
+          "note": "Re-scanned the patched file: it parses, this finding is gone and no new findings appeared."
+        }
+      }
     },
     {
       "id": "242703a1a723",
@@ -482,7 +617,13 @@
       ],
       "evidence": "zapApiKey = \"v9dn••••••••••••••••\" (random-looking, 4.1 bits/char)",
       "inTestCode": false,
-      "confidence": "medium"
+      "confidence": "medium",
+      "context": {
+        "startLine": 3,
+        "endLine": 9,
+        "code": "   zapHostName: \"192.168.56.20\",\n   zapPort: \"8080\",\n   // Required from Zap 2.4.1. This key is set in Zap Options -> API _Api Key.\n   zapApiKey: \"v9dn••••••••••••••••\",\n   // Required if debugging security regression tests.\n   zapApiFeedbackSpeed: 5000, // Milliseconds.\n   environmentalScripts: ["
+      },
+      "fixPrompt": "Fix a security issue in config/env/development.js, line 6.\n\nProblem: Possible hardcoded secret in source code. A credential is written directly into a file that is committed to git. Public repositories are scraped by bots within minutes of a push, and private ones leak through forks, logs and laptops. The key also stays in git history even after the line is removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- After rotating, optionally purge the old value from git history with git filter-repo.\n\nWhat to do: Replace the hardcoded value with an environment variable read on the server (process.env.NAME), and make sure the value is not committed anywhere else.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
     },
     {
       "id": "4266745e5d34",
@@ -530,7 +671,13 @@
       ],
       "evidence": "zapApiKey = \"v9dn••••••••••••••••\" (random-looking, 4.1 bits/char)",
       "inTestCode": false,
-      "confidence": "medium"
+      "confidence": "medium",
+      "context": {
+        "startLine": 3,
+        "endLine": 9,
+        "code": "   zapHostName: \"192.168.56.20\",\n   zapPort: \"8080\",\n   // Required from Zap 2.4.1. This key is set in Zap Options -> API _Api Key.\n   zapApiKey: \"v9dn••••••••••••••••\",\n   zapApiFeedbackSpeed: 5000 // Milliseconds.\n};\n"
+      },
+      "fixPrompt": "Fix a security issue in config/env/test.js, line 6.\n\nProblem: Possible hardcoded secret in source code. A credential is written directly into a file that is committed to git. Public repositories are scraped by bots within minutes of a push, and private ones leak through forks, logs and laptops. The key also stays in git history even after the line is removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- After rotating, optionally purge the old value from git history with git filter-repo.\n\nWhat to do: Replace the hardcoded value with an environment variable read on the server (process.env.NAME), and make sure the value is not committed anywhere else.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
     },
     {
       "id": "d5f31dbde7e2",
@@ -578,14 +725,20 @@
       ],
       "inTestCode": false,
       "confidence": "medium",
-      "evidence": "secret: cookieSecret — value defined at config/env/all.js:8"
+      "evidence": "secret: cookieSecret — value defined at config/env/all.js:8",
+      "context": {
+        "startLine": 30,
+        "endLine": 157,
+        "code": "MongoClient.connect(db, (err, db) => {\n    if (err) {\n        console.log(\"Error: DB: connect\");\n        console.log(err);\n        process.exit(1);\n    }\n    console.log(`Connected to the database`);\n\n    /*\n    // Fix for A5 - Security MisConfig\n    // TODO: Review the rest of helmet options, like \"xssFilter\"\n    // Remove default x-powered-by response header\n    app.disable(\"x-powered-by\");\n\n    // Prevent opening page in frame or iframe to protect from clickjacking\n    app.use(helmet.frameguard()); //xframe deprecated\n\n    // Prevents browser from caching and storing page\n    app.use(helmet.noCache());\n\n    // Allow loading resources only from white-listed domains\n    app.use(helmet.contentSecurityPolicy()); //csp deprecated\n\n    // Allow communication only on HTTPS\n    app.use(helmet.hsts());\n\n    // TODO: Add another vuln: https://github.com/helmetjs/helmet/issues/26\n    // Enable XSS filter in IE (On by default)\n    // app.use(helmet.iexss());\n    // Now it should be used in hit way, but the README alerts that could be\n    // dangerous, like specified in the issue.\n    // app.use(helmet.xssFilter({ setOnOldIE: true }));\n\n    // Forces browser to only use the Content-Type set in the response header instead of sniffing or guessing it\n    app.use(nosniff());\n    */\n\n    // Adding/ remove HTTP Headers for security\n    app.use(favicon(__dirname + \"/app/assets/favicon.ico\"));\n\n    // Express middleware to populate \"req.body\" so we can access POST variables\n    app.use(bodyParser.json());\n    app.use(bodyParser.urlencoded({\n        // Mandatory in Express v4\n        extended: false\n    }));\n\n    // Enable session management using express middleware\n    app.use(session({\n        // genid: (req) => {\n        //    return genuuid() // use UUIDs for session IDs\n        //},\n        secret: cookieSecret,\n        // Both mandatory in Express v4\n        saveUninitialized: true,\n        resave: true\n        /*\n        // Fix for A5 - Security MisConfig\n        // Use generic cookie name\n        key: \"sessionId\",\n        */\n\n        /*\n        // Fix for A3 - XSS\n        // TODO: Add \"maxAge\"\n        cookie: {\n            httpOnly: true\n            // Remember to start an HTTPS server to get this working\n            // secure: true\n        }\n        */\n\n    }));\n\n    /*\n    // Fix for A8 - CSRF\n    // Enable Express csrf protection\n    app.use(csrf());\n    // Make csrf token available in templates\n    app.use((req, res, next) => {\n        res.locals.csrftoken = req.csrfToken();\n        next();\n    });\n    */\n\n    // Register templating engine\n    app.engine(\".html\", consolidate.swig);\n    app.set(\"view engine\", \"html\");\n    app.set(\"views\", `${__dirname}/app/views`);\n    // Fix for A5 - Security MisConfig\n    // TODO: make sure assets are declared before app.use(session())\n    app.use(express.static(`${__dirname}/app/assets`));\n\n\n    // Initializing marked library\n    // Fix for A9 - Insecure Dependencies\n    marked.setOptions({\n        sanitize: true\n    });\n    app.locals.marked = marked;\n\n    // Application routes\n    routes(app, db);\n\n    // Template system setup\n    swig.setDefaults({\n        // Autoescape disabled\n        autoescape: false\n        /*\n        // Fix for A3 - XSS, enable auto escaping\n        autoescape: true // default value\n        */\n    });\n\n    // Insecure HTTP connection\n    http.createServer(app).listen(port, () => {\n        console.log(`Express http server listening on port ${port}`);\n    });\n\n    /*\n    // Fix for A6-Sensitive Data Exposure\n    // Use secure HTTPS protocol\n    https.createServer(httpsOptions, app).listen(port, () => {\n        console.log(`Express http server listening on port ${port}`);\n    });\n    */\n\n});"
+      },
+      "fixPrompt": "Fix a security issue in server.js, line 82.\n\nProblem: Session secret is hardcoded in config/env/all.js. The session middleware uses a hardcoded secret, or explicitly turns off cookie protections (httpOnly, secure).\n\nWhat to do: Read the session secret from an environment variable with no fallback and fail at startup if it is missing; keep httpOnly on and set secure in production.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared."
     }
   ],
   "stats": {
     "filesScanned": 58,
     "filesSkipped": 38,
     "commitsScanned": 20,
-    "durationMs": 1115,
+    "durationMs": 98,
     "truncated": false
   },
   "notes": [

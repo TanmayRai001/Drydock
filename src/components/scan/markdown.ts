@@ -1,4 +1,6 @@
 import { SEVERITY_ORDER, type Finding, type ScanResult } from "@/engine/types";
+import { patchText } from "@/components/fix/diff";
+import { isVerified, knownLines, orderFollowUps } from "@/components/fix/lib";
 import { GITHUB_REPO_URL, SEVERITY_LABEL, formatDate, formatDuration, repoName, ruleText, scoredCounts, shortSha, sortFindings } from "./lib";
 
 /** Escape characters that would change meaning in inline Markdown. */
@@ -66,9 +68,31 @@ function findingBlock(f: Finding): string {
     });
     out.push("");
   }
+  if (isVerified(f.patch)) out.push(...patchBlock(f));
   if (f.evidence) out.push(`Evidence: ${inlineCode(f.evidence)}`, "");
   if (t.cwe) out.push(`<sub>${md(t.cwe)}</sub>`, "");
   return out.join("\n");
+}
+
+/** A verified patch as a ```diff block (fence longer than any backtick run inside) plus its follow-ups. */
+function patchBlock(f: Finding): string[] {
+  const p = f.patch!;
+  const out: string[] = [];
+  const source = p.source === "ai" ? "AI draft, verified" : "rule template";
+  out.push(`**Verified fix** (${source}; re-scan clean: parses, finding gone, no new issues)${p.summary ? `: ${md(p.summary)}` : ""}`, "");
+  const { first, rest } = orderFollowUps(f, p.followUps ?? []);
+  if (first) out.push(`**Do this first:** ${md(first)}`, "");
+  const diff = patchText(p, knownLines(f)).replace(/\n$/, "");
+  if (diff) {
+    const fen = fence(diff);
+    out.push(`${fen}diff`, diff, fen, "");
+  }
+  if (rest.length) {
+    out.push("**You still need to:**", "");
+    for (const item of rest) out.push(`- [ ] ${md(item)}`);
+    out.push("");
+  }
+  return out;
 }
 
 export function buildMarkdown(result: ScanResult, label?: string): string {
@@ -84,6 +108,7 @@ export function buildMarkdown(result: ScanResult, label?: string): string {
     `- Repository: ${GITHUB_REPO_URL.test(result.target) ? result.target : inlineCode(result.target)}`,
     ...(result.commit ? [`- Commit: ${inlineCode(shortSha(result.commit))}`] : []),
     `- Score: **${result.score}/100 (grade ${result.grade})**`,
+    `- Verified fixes: ${result.findings.filter((f) => isVerified(f.patch)).length} of ${result.findings.length} findings`,
     `- Scanned ${result.stats.filesScanned} files (${result.stats.filesSkipped} skipped) and ${result.stats.commitsScanned} commits in ${formatDuration(result.stats.durationMs)}`,
     "",
   );
@@ -107,7 +132,11 @@ export function buildMarkdown(result: ScanResult, label?: string): string {
   const top = result.topIds.map((id) => byId.get(id)).filter((f): f is Finding => Boolean(f));
   if (top.length) {
     lines.push("## Fix these first", "");
-    top.forEach((f, i) => lines.push(`${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — ${inlineCode(`${f.file}:${f.line}`)}`));
+    top.forEach((f, i) =>
+      lines.push(
+        `${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — ${inlineCode(`${f.file}:${f.line}`)}${isVerified(f.patch) ? " · verified fix below" : ""}`,
+      ),
+    );
     lines.push("");
   }
 
