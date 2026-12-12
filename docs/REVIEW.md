@@ -112,3 +112,110 @@ stays hidden; no horizontal scrolling at 320 px or at 200% zoom; no console erro
 - **The per-client limit still trusts `X-Forwarded-For`** when no proxy rewrites it; set
   `SHIPCHECK_PROXY_HOPS` on deployment. The global cap bounds the damage either way.
 - **The GitHub link placeholder** (`GITHUB_URL`) needs the real repository URL before launch.
+
+---
+
+# Round 2
+
+A second independent review after the fix features landed: the patch engine (`src/engine/fix/`), the
+optional AI layer (`src/engine/llm/`, `/api/fix`, `/api/ai-status`), Fix PR (`src/server/github/`,
+`/api/fix-pr`), the fix UI (`src/components/fix/`), the demo repository and examples, and the
+Dockerfile. Regression tests are in `tests/review2/` unless the table says otherwise. Severity is
+judged for a public, hosted deployment.
+
+## Security and correctness findings
+
+| # | Severity | Where | What was wrong | Fix | Test |
+|---|---|---|---|---|---|
+| R1 | High | `src/server/github/fix-pr.ts`, `validate.ts`, `markdown.ts`; new `src/engine/fix/recheck.ts` | Fix PR trusted the browser. Validation only checked that `verification.verified === true` and that the flags agreed, so any client could send arbitrary `after` code (a backdoor, a still-injectable query) marked as verified, and the pull request body then said Shipcheck had verified it. AI patches were also only ever checked on a code region, never on the whole file. | The server re-runs its rules on every patched file at the base commit before writing anything: the original must report the claimed rule inside the patch's lines, the patched file must parse, the rule must no longer fire in the replaced lines, and no rule may report more issues than before (minus those fixed). Files Shipcheck doesn't analyse are refused. Failure is a 409 and nothing is created; there is a 20 s budget, and the loop yields to the event loop. `ruleId` is now required and must be a known rule; `secret.*` patches and duplicate finding ids are refused. The PR body no longer shows client-supplied verification text and says the re-check happened at the base commit. | `fix-pr-recheck.test.ts` (7 tests: good patch opens a PR; injection left in, a new `eval`, a "fix" where no finding exists, a wrong rule id and a README patch are each a 409 with no writes; missing, unknown or secret rule ids and duplicate finding ids are a 400). `tests/github/*` updated. |
+| R2 | Medium | `src/engine/fix/templates/web.ts` | The open-redirect template's allow-list regex (`^\/(?!\/)`) accepted `/\evil.com`-style backslashes only partly and accepted tabs, newlines and other control characters: browsers strip those from URLs, so `/<TAB>/evil.com` becomes `//evil.com`, an off-site redirect, on frameworks that don't percent-encode the `Location` header. A non-string target (an array from `?next=a&next=b`) was also passed through. | The regex is now `^\/(?![\/\\])[^\x00-\x20\x7f]*$` and the value is always `String(...)`'d before the test and the redirect. `/%2F%2Fevil.com` stays allowed: it is a same-host path to a browser. | `templates.test.ts`: a bypass list (`//`, `/\`, tab, newline, CRLF, space, NUL and others) is rejected, `/%2F%2Fevil.com` resolves to the same host, the regex is linear. |
+| R3 | Medium | `src/engine/fix/templates/web.ts` | The unsafe-HTML template imported plain `dompurify` in server-rendered frameworks (Next.js, Remix, Gatsby, Astro, Nuxt, SvelteKit). DOMPurify 3 has no `sanitize` function without a DOM, so the "verified" patch threw during server rendering of the demo app. | SSR projects get `isomorphic-dompurify`; client-only projects keep `dompurify`. Examples regenerated. | `templates.test.ts` "a Next.js project gets isomorphic-dompurify". |
+| R4 | Low | `src/app/api/ai-status/route.ts` (handler moved to `src/server/fix/ai-status.ts`) | With Cache Components, `/api/ai-status` was prerendered at build time (it read request headers only when Ollama was enabled), so the UI showed the build machine's AI settings: Ollama could never be offered after enabling it at run time, and `SHIPCHECK_ALLOW_BYO_KEY=0` still showed the key option (the server still refused those requests). Found from the `next build` route table (`○ /api/ai-status`). | `await connection()` first, like `/api/health`. The build now lists it as dynamic, and a production server reported `enabled: true` with `SHIPCHECK_ENABLE_OLLAMA=1` set at start. | `routes-dynamic.test.ts`: every API `GET` handler awaits `connection()` first. |
+| R5 | Low | `src/engine/fix/index.ts`, `src/engine/llm/index.ts` | An AI patch could be built from a context region that contained a redacted secret (`sk_l••••`). The patch would write the bullet marks into the file and could never apply to the real file. | No patch when the region or the replacement contains redaction marks or a secret; `/api/fix` says why ("rotate the key and use the fix prompt instead"). | `patch-leaks.test.ts` (3 tests, including a fixture with 10 fake secrets in template literals, concatenations, objects, comments, a long line and next to every patched sink: no secret or redaction mark appears in any patch, JSON or Markdown). |
+| R6 | Low | `src/components/fix/FixSection.tsx`, `FixSummary.tsx`, `docs/AI.md` | AI patches were described as "applied to a copy of the file", but `/api/fix` only has the finding's code region. | The badge and summary say AI patches were re-checked on the captured code region; docs/AI.md explains exactly what "verified" means for AI patches and that Fix PR re-checks the whole file. | Manual check in the browser. |
+| R7 | Low (performance) | `src/engine/fix/index.ts`, `verify.ts` | Each patch re-analysed the unpatched file again. On 20 hostile 270 KB files the fix stage hit its 20 s budget. | The original file's findings are cached per file in a fix session. Measured: about 15 s, event-loop lag under 1 s. | `dos.test.ts` (6 large hostile files finish in under 15 s with event-loop lag under 3 s; a spent budget gives no patches, a note, and still every fix prompt). |
+
+## Anthropic provider on the official SDK
+
+`src/engine/llm/providers/anthropic.ts` now uses `@anthropic-ai/sdk` (the one new dependency) instead
+of raw HTTPS:
+
+- a client per request with the user's key; the model id is always the user's setting (no default);
+- `baseURL` fixed to `https://api.anthropic.com` (the SDK would otherwise read `ANTHROPIC_BASE_URL`
+  from the server's environment), the key passed explicitly (so `ANTHROPIC_API_KEY`, auth tokens and
+  credential profiles on the server are never read), `logLevel: "off"` (so `ANTHROPIC_LOG=debug` can't
+  log requests) and OpenTelemetry off;
+- `maxRetries: 1`, the SDK timeout set to the existing budget, and an outer abort controller that ends
+  the whole call (retries included) at `SHIPCHECK_AI_TIMEOUT_MS` and passes the caller's signal through;
+- a `fetch` wrapper that refuses redirects and cuts replies off at 512 KB;
+- typed error classes (`AuthenticationError`, `PermissionDeniedError`, `NotFoundError`,
+  `RateLimitError`, `BadRequestError`, `UnprocessableEntityError`, `InternalServerError`,
+  `APIConnectionTimeoutError`, `APIConnectionError`, `APIUserAbortError`) mapped to our codes and
+  messages. The SDK's own `message` (which quotes the response body) is never forwarded; only
+  `apiMessage`, scrubbed of the key and cut to one line of 180 characters;
+- no `temperature`, `top_p` or `top_k`; `stop_reason === "refusal"` is a `provider_error`; text is read
+  by narrowing on `block.type === "text"`. The SDK manages the version header.
+
+Tests (`tests/llm/providers.test.ts`, 12 for this provider) mock `fetch`: request shape and headers,
+environment variables ignored, refusal, no text, 401/403 (key scrubbed from message, stack and JSON,
+no retry), 404, 400, 429/500/529 (exactly one retry), network failure, redirect refused, size cap,
+overall timeout, and caller abort. A real call with a fake key through a production build returned
+"Anthropic rejected the API key" with nothing logged.
+
+## Checked and found fine
+
+- **SSRF (OpenAI-compatible base URL).** `ssrf.test.ts` (21 tests) found no bypass:
+  `0.0.0.0`, `0`, `[::]`, IPv4-mapped and NAT64/6to4/Teredo forms, uppercase, full-width and circled
+  `localhost`, full-width digits, the ideographic full stop, tabs, `%2f@`, `\@`, trailing dots and
+  internal suffixes are rejected at validation or at connect time. DNS rebinding (a public answer, then a
+  private one) is blocked because every connection resolves through the guarded lookup, empty answers
+  are refused, and a 307 to `169.254.169.254` is not followed. Wildcard-DNS names (nip.io) and
+  punycode pass validation by design and are then blocked by the address check.
+- **Key handling.** Keys are not in any error message, stack, log line or response, in every error
+  path tested (provider errors that echo the key, network errors, malformed replies). The browser keeps
+  AI settings in `sessionStorage` without the key, and the GitHub token is cleared after sending
+  (checked in the browser).
+- **Prompt injection.** Repository text is fenced with a per-request random marker, and the reply is
+  parsed strictly; a successful injection can at most produce a bad explanation (rendered as text) or a
+  patch that verification drops. A client-supplied finding is rebuilt field by field, and its patch is
+  ignored.
+- **Patch engine.** Secret findings never get a patch. The path-traversal template resolves and
+  checks `startsWith(base + sep)`, so `/base-evil` and absolute paths are rejected (symlinks inside the
+  base are outside what a static patch can prove; the summary does not claim otherwise). SQL patches
+  leave no interpolation for template, concatenation and `LIKE` shapes. The HTML-escape helper escapes
+  both quote characters.
+- **Fix PR.** Paths, Markdown and mentions in the PR body, the commit message and the title are
+  escaped; the branch is created last and deleted if the PR can't be opened; GitHub's host is pinned;
+  the client only links to `https://github.com/<owner>/<repo>/pull/<n>`.
+- **UI.** No `dangerouslySetInnerHTML` with untrusted text; the AI explanation is rendered as text. No CSP
+  violations or console errors on any flow below.
+- **Accessibility.** axe-core (WCAG 2.0/2.1/2.2 A and AA plus best practice) reports 0 violations at
+  1440 and 390 px on `/`, `/scan`, `/scan?example=demo` (with a patch expanded, the split/unified
+  toggle used, the verification disclosure opened, and the AI settings open), `/benchmark`, and a
+  mocked live scan with the Fix PR dialog open and after a mocked PR was opened. Keyboard: every tab stop
+  shows a focus ring, Escape closes the dialogs and returns focus to the opener, and focus stays inside
+  the PR dialog. No horizontal scrolling at 320 px on any page, with every finding expanded.
+- **Patches apply.** Every patch in the regenerated demo report, and the combined download (6 patches;
+  one overlapping patch is left out and the UI says so), passed `git apply --check` on a fresh copy of the
+  demo repository.
+- **Build.** `npm test` (514 tests), `npx tsc --noEmit`, `npx eslint .` and `npm run build` are clean.
+  `next start` served every page; a real `POST /api/scan` of OWASP NodeGoat returned 9 findings with 5
+  verified patches. The engine, the SDK and the GitHub client are not in `.next/static` (the only
+  `child_process` text there is inside the stored demo report's diff).
+- **Container.** The Dockerfile now builds standalone output (`SHIPCHECK_STANDALONE=1`): the image
+  dropped from about 1 GB to about 420 MB, runs as `node` with a read-only `/app`, and holds no
+  secrets. `/api/health` reports only `{status, git}`. A copy of `.next/standalone` in an unrelated
+  folder ran a real NodeGoat scan and an Anthropic call.
+
+## Not fixed, and why
+
+- **AI patches from `/api/fix` are verified on a region only.** The server doesn't have the file. This
+  is now stated in the UI and docs, and Fix PR re-checks the whole file.
+- **The Fix PR re-check is per file.** An issue that spans files is outside what it can prove; it is
+  documented in docs/FIX-PR.md.
+- **Files with more than 25 findings of one rule can't get a verified patch** for that rule, because
+  the per-file cap means the re-scan can reveal a 26th finding that looks new. Conservative, so left.
+- **Two patches in the same file starting on the same line get the same download file name** (for
+  example `export.ts-1`); the browser renames the second. Cosmetic.
+- **`ANTHROPIC_CUSTOM_HEADERS`** in the server's environment is still added by the SDK. It is the
+  operator's own setting, and it is documented in docs/AI.md.

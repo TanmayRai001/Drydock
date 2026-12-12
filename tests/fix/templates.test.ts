@@ -280,10 +280,10 @@ test("redirect: only same-site paths are followed, otherwise /", () => {
   assert.deepEqual(changes(f).filter((l) => !l.includes("//")), [
     "-  return res.redirect(req.query.url);",
     "+  const redirectTarget = String(req.query.url);",
-    '+  return res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : "/");',
+    '+  return res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : "/");',
   ]);
-  // The check itself: same-site paths pass, other sites do not.
-  const re = /^\/(?![/\\])/;
+  // The check itself: same-site paths pass, other sites do not (more cases in tests/review2).
+  const re = /^\/(?![/\\])[^\x00-\x20\x7f]*$/;
   assert.equal(re.test("/account"), true);
   assert.equal(re.test("//evil.example"), false);
   assert.equal(re.test("/\\evil.example"), false);

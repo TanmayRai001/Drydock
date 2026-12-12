@@ -556,9 +556,9 @@
         "startLine": 69,
         "endLine": 75,
         "before": "    // Handle redirect for learning resources link\n    app.get(\"/learn\", isLoggedIn, (req, res) => {\n        // Insecure way to handle redirects by taking redirect url from query string\n        return res.redirect(req.query.url);\n    });\n\n    // Research Page",
-        "after": "    // Handle redirect for learning resources link\n    app.get(\"/learn\", isLoggedIn, (req, res) => {\n        // Insecure way to handle redirects by taking redirect url from query string\n        // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n        const redirectTarget = String(req.query.url);\n        return res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n    });\n\n    // Research Page",
-        "diff": "--- a/app/routes/index.js\n+++ b/app/routes/index.js\n@@ -69,7 +69,9 @@\n     // Handle redirect for learning resources link\n     app.get(\"/learn\", isLoggedIn, (req, res) => {\n         // Insecure way to handle redirects by taking redirect url from query string\n-        return res.redirect(req.query.url);\n+        // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+        const redirectTarget = String(req.query.url);\n+        return res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n     });\n \n     // Research Page\n",
-        "summary": "Only follows the redirect when the target is a path on this site (starts with a single \"/\"); anything else, such as a full URL to another site, goes to \"/\" instead.",
+        "after": "    // Handle redirect for learning resources link\n    app.get(\"/learn\", isLoggedIn, (req, res) => {\n        // Insecure way to handle redirects by taking redirect url from query string\n        // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n        const redirectTarget = String(req.query.url);\n        return res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n    });\n\n    // Research Page",
+        "diff": "--- a/app/routes/index.js\n+++ b/app/routes/index.js\n@@ -69,7 +69,9 @@\n     // Handle redirect for learning resources link\n     app.get(\"/learn\", isLoggedIn, (req, res) => {\n         // Insecure way to handle redirects by taking redirect url from query string\n-        return res.redirect(req.query.url);\n+        // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+        const redirectTarget = String(req.query.url);\n+        return res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n     });\n \n     // Research Page\n",
+        "summary": "Only follows the redirect when the target is a path on this site (a single \"/\" first, no spaces or control characters); anything else, such as a full URL to another site, goes to \"/\" instead.",
         "followUps": [
           "If you need to redirect to a few external sites, compare the full origin against an allow-list instead."
         ],
@@ -738,7 +738,7 @@
     "filesScanned": 58,
     "filesSkipped": 38,
     "commitsScanned": 20,
-    "durationMs": 98,
+    "durationMs": 103,
     "truncated": false
   },
   "notes": [

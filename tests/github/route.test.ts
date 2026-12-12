@@ -8,11 +8,18 @@ import { fakeGitHub, HEAD, jsonRequest, makePatch, requestBody } from "./helpers
 
 describe("POST /api/fix-pr (route module)", () => {
   it("opens a pull request through the global fetch, only on api.github.com", async () => {
-    const gh = fakeGitHub({ files: { "src/db.ts": "x\nconst q = `SELECT * FROM users WHERE id = ${req.query.id}`;\n" } });
+    // Real code: the route re-checks the patched file on the server before writing anything.
+    const db = ['import { Pool } from "pg";', "const pool = new Pool();", "export async function find(req) {", "  return pool.query(`SELECT * FROM users WHERE id = ${req.query.id}`);", "}", ""].join("\n");
+    const gh = fakeGitHub({ files: { "src/db.ts": db } });
+    const patch = makePatch({
+      startLine: 4,
+      before: "  return pool.query(`SELECT * FROM users WHERE id = ${req.query.id}`);",
+      after: '  return pool.query("SELECT * FROM users WHERE id = $1", [req.query.id]);',
+    });
     const saved = globalThis.fetch;
     globalThis.fetch = ((input: string, init: RequestInit) => gh.fetch(String(input), init)) as typeof fetch;
     try {
-      const res = await POST(jsonRequest(requestBody({ patches: [makePatch()] })));
+      const res = await POST(jsonRequest(requestBody({ patches: [patch] })));
       const body = await res.json();
       assert.equal(res.status, 200, JSON.stringify(body));
       assert.equal(body.number, 42);

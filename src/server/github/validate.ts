@@ -16,8 +16,8 @@ export interface ValidPatch {
   summary: string;
   followUps: string[];
   verification: PatchVerification;
-  /** Optional catalog rule id, used only to describe the fix in the pull request. */
-  ruleId?: string;
+  /** Catalog rule id of the finding: the server re-checks the patch against this rule. */
+  ruleId: string;
 }
 
 export interface FixPrInput {
@@ -143,11 +143,10 @@ function validatePatch(raw: unknown, i: number): ValidPatch {
     return f;
   });
 
-  let ruleId: string | undefined;
-  if (p.ruleId !== undefined) {
-    if (typeof p.ruleId !== "string" || !Object.prototype.hasOwnProperty.call(RULES, p.ruleId)) fail(`${where}"ruleId" is not a known Shipcheck rule.`);
-    ruleId = p.ruleId;
-  }
+  // Required: the server re-verifies each patch against this rule before opening anything.
+  if (typeof p.ruleId !== "string" || !Object.prototype.hasOwnProperty.call(RULES, p.ruleId)) fail(`${where}"ruleId" must be a known Shipcheck rule.`);
+  const ruleId = p.ruleId as string;
+  if (ruleId.startsWith("secret.")) fail(`patches[${i}] is for a secret. Secrets get no code patch: rotate the key instead.`);
 
   return {
     findingId,
@@ -166,7 +165,7 @@ function validatePatch(raw: unknown, i: number): ValidPatch {
       verified: true,
       ...(typeof ver.note === "string" ? { note: ver.note } : {}),
     },
-    ...(ruleId ? { ruleId } : {}),
+    ruleId,
   };
 }
 
@@ -204,6 +203,12 @@ export function validateFixPrBody(data: unknown): ValidateResult {
     if (!Array.isArray(body.patches) || body.patches.length === 0) fail("\"patches\" must be a non-empty list.");
     if (body.patches.length > L.maxPatches) fail(`At most ${L.maxPatches} patches can go into one pull request.`);
     const patches = body.patches.map(validatePatch);
+
+    const ids = new Set<string>();
+    for (const p of patches) {
+      if (ids.has(p.findingId)) fail(`Two patches have the same "findingId". Send each fix once.`);
+      ids.add(p.findingId);
+    }
 
     // Declared ranges in the same file must not overlap.
     const byFile = new Map<string, ValidPatch[]>();

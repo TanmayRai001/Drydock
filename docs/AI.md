@@ -8,8 +8,18 @@ one on, it does two things for a single finding:
 
 The model **never decides whether a bug exists**. It can't add findings, remove them, change their
 severity or mark them as false positives. An AI patch is shown **only if Shipcheck's own re-scan
-verifies it**: the patched file still parses, the same rule no longer fires, and no new finding
-appears. Without a model, every finding still has its rule explanation, a deterministic patch where
+verifies it**: the patched code still parses, the same rule no longer fires, and no new finding
+appears.
+
+What "verified" means for an AI patch, exactly: `/api/fix` receives one finding, not the repository,
+so the check runs on **the code region captured with the finding** (the enclosing function or a
+window of lines), placed at its real line numbers. A rule that needs the rest of the file (an import
+further up, a helper defined elsewhere) can't see it, and the region is the one the browser sent, so
+the guarantee is about that text. The UI says "re-checked on the captured code region" for AI
+patches. When you open a Fix PR, the server re-checks every patch again on the **whole file** at the
+base commit before committing (see [FIX-PR.md](FIX-PR.md)). Regions that contain a secret redacted
+by the scanner get no AI patch: the redacted text isn't your real file, so a patch of it could never
+apply. Without a model, every finding still has its rule explanation, a deterministic patch where
 a template exists, and a copy-ready fix prompt for your own AI coding tool.
 
 ## Modes
@@ -69,9 +79,25 @@ you get the note "The AI's patch didn't pass verification, so it isn't shown."
 ## Bring your own key
 
 **Anthropic.** Enter your API key and a model id copied from Anthropic's current model list
-(smaller, cheaper models work too). Shipcheck calls
-`https://api.anthropic.com/v1/messages` with `x-api-key` and `anthropic-version: 2026-10-21` over raw
-HTTPS (no SDK). The URL is fixed.
+(smaller, cheaper models work too). There is no default model in the code: the model id is always
+your setting. Shipcheck calls the Messages API through Anthropic's official TypeScript SDK
+(`@anthropic-ai/sdk`):
+
+- A new client is built for every request with your key, and thrown away afterwards.
+- The base URL is fixed to `https://api.anthropic.com`. `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`,
+  `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_LOG` in the server's environment are not used for this
+  request; SDK logging and tracing are off. (`ANTHROPIC_CUSTOM_HEADERS`, if the operator sets it, is
+  still added by the SDK.)
+- The SDK sets the API version header, sends the key as the credential header, and adds its
+  standard client headers (SDK version, OS, CPU architecture and Node.js version of the server). Shipcheck sends
+  `model`, `max_tokens`, `system` and one user message: no `temperature`, `top_p` or `top_k`.
+- One quick retry on rate limits, overload and connection errors; the whole call, retry included,
+  stops at `SHIPCHECK_AI_TIMEOUT_MS`. Cancelling the request in the browser cancels it upstream.
+- Redirects are refused and replies over 512 KB are dropped.
+- SDK errors are mapped by type (authentication, permission, not found, rate limit, bad request,
+  server error, connection, timeout, cancelled) to Shipcheck's own messages. Anthropic's error text
+  is shown only as a short excerpt with your key scrubbed out. A `refusal` stop reason is reported as
+  "Anthropic declined to answer this request."
 
 **OpenAI-compatible.** Any service with a `POST {baseUrl}/chat/completions` endpoint and a bearer key.
 Enter the base URL exactly as the provider documents it (for example `https://api.example.com/v1`),
@@ -176,7 +202,7 @@ discarded.
 ## Limitations
 
 - Verification proves the rule no longer fires and nothing new was introduced. It does not prove the
-  patch keeps behaviour. Review every patch, AI or not, before applying it.
+  patch keeps behaviour. For AI patches it covers the captured region only (see above). Review every patch, AI or not, before applying it.
 - Injection resistance reduces risk; it can't make a model immune. The guarantees above come from
   not trusting the output, not from the prompt.
 - A determined client can use any public OpenAI-compatible host as the target of its own key. On a

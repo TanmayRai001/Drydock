@@ -1,6 +1,7 @@
 // CONTRACT (implemented by the patch-engine work). Signatures of verifyPatch, attachFixes and
 // patchFromReplacement are fixed; everything else here is additive.
 import type * as t from "@babel/types";
+import { analyzeFile } from "../detectors/code";
 import { collectConfigSecrets } from "../detectors/code/config-index";
 import type { ConfigSecret } from "../detectors/code/model";
 import { parseSource, skipReason } from "../detectors/code/parse";
@@ -67,6 +68,7 @@ class FixSession {
   private readonly byPath: Map<string, SourceFile>;
   private readonly asts = new Map<string, t.File | null>();
   private readonly redactors = new Map<string, Redactor>();
+  private readonly findingsOf = new Map<string, Finding[] | null>();
   private configIndex: Map<string, ConfigSecret> | null = null;
 
   constructor(
@@ -83,6 +85,15 @@ class FixSession {
   ast(file: SourceFile): t.File | null {
     if (!this.asts.has(file.path)) this.asts.set(file.path, skipReason(file) ? null : parseSource(file.path, file.content));
     return this.asts.get(file.path) ?? null;
+  }
+
+  /** Code findings of the unpatched file (file-local analysis), computed once per file. */
+  originalFindings(file: SourceFile): Finding[] | null {
+    if (!this.findingsOf.has(file.path)) {
+      const ast = this.ast(file);
+      this.findingsOf.set(file.path, ast ? analyzeFile(file, undefined, new Map(), ast) : null);
+    }
+    return this.findingsOf.get(file.path) ?? null;
   }
 
   redactor(file: SourceFile): Redactor {
@@ -129,7 +140,7 @@ function buildPatch(
   if (region && (red(region.before) !== region.before || red(region.after) !== region.after)) region = regionOf(file.content, result.edits, 0);
   if (!region || region.endLine - region.startLine > 200) return { patch: null, generated: false };
   const withheld = red(region.before) !== region.before || red(region.after) !== region.after;
-  let verification = verifyPatched(file, region.patched, f, { originalAst: ast });
+  let verification = verifyPatched(file, region.patched, f, { originalAst: ast, originalFindings: session.originalFindings(file) });
   if (!verification.verified && /did not report this finding again/.test(verification.note ?? "")) {
     // The finding depends on the project-wide index (a secret defined in another file).
     verification = verifyPatched(file, region.patched, f, { originalAst: ast, configSecrets: session.configSecrets() });
@@ -247,6 +258,11 @@ export function attachFixes(files: SourceFile[], findings: Finding[]): Finding[]
   }
 }
 
+/** Redaction marks (D7): text holding them is not real code. */
+export function hasRedactionMark(text: string): boolean {
+  return text.includes("\u2022\u2022");
+}
+
 const SCOPE_NOTE = "Verification ran on the function region only: the rest of the file was not available.";
 const MAX_REPLACEMENT = 24 * 1024;
 
@@ -255,6 +271,9 @@ export function patchFromReplacement(finding: Finding, replacementCode: string, 
   try {
     const ctx = finding.context;
     if (!ctx || typeof replacementCode !== "string") return null;
+    // A region with a redacted secret is not the real file text, so a patch of it could never
+    // apply, and the replacement would write the redaction marks into the code.
+    if (hasRedactionMark(ctx.code)) return null;
     let replacement = replacementCode.replace(/\r\n/g, "\n");
     // Tolerate a fenced code block around the replacement.
     const fence = /^\s*```[\w-]*\n([\s\S]*?)\n```\s*$/.exec(replacement);
@@ -273,7 +292,7 @@ export function patchFromReplacement(finding: Finding, replacementCode: string, 
     })();
     const red = makeRedactor(virtual, null);
     const after = red(replacement);
-    if (red.leaks(after)) return null;
+    if (red.leaks(after) || hasRedactionMark(after)) return null;
     return {
       findingId: finding.id,
       file: finding.file,

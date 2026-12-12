@@ -788,9 +788,9 @@
         "startLine": 19,
         "endLine": 25,
         "before": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  res.redirect(req.query.next as string);\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
-        "after": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n  const redirectTarget = String(req.query.next as string);\n  res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
-        "diff": "--- a/server/routes/auth.ts\n+++ b/server/routes/auth.ts\n@@ -19,7 +19,9 @@\n     return res.status(401).json({ error: \"Wrong email or password\" });\n   }\n   res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n-  res.redirect(req.query.next as string);\n+  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+  const redirectTarget = String(req.query.next as string);\n+  res.redirect(/^\\/(?![\\/\\\\])/.test(redirectTarget) ? redirectTarget : \"/\");\n });\n \n authRouter.post(\"/logout\", (_req, res) => {\n",
-        "summary": "Only follows the redirect when the target is a path on this site (starts with a single \"/\"); anything else, such as a full URL to another site, goes to \"/\" instead.",
+        "after": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n  const redirectTarget = String(req.query.next as string);\n  res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
+        "diff": "--- a/server/routes/auth.ts\n+++ b/server/routes/auth.ts\n@@ -19,7 +19,9 @@\n     return res.status(401).json({ error: \"Wrong email or password\" });\n   }\n   res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n-  res.redirect(req.query.next as string);\n+  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+  const redirectTarget = String(req.query.next as string);\n+  res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n });\n \n authRouter.post(\"/logout\", (_req, res) => {\n",
+        "summary": "Only follows the redirect when the target is a path on this site (a single \"/\" first, no spaces or control characters); anything else, such as a full URL to another site, goes to \"/\" instead.",
         "followUps": [
           "If you need to redirect to a few external sites, compare the full origin against an allow-list instead."
         ],
@@ -858,11 +858,11 @@
         "startLine": 1,
         "endLine": 6,
         "before": "import type { Note } from \"@/lib/api\";\n\n// Notes are stored as HTML (rendered from Markdown when saved).\nexport function NoteBody({ note }: { note: Note }) {\n  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;\n}",
-        "after": "import type { Note } from \"@/lib/api\";\nimport DOMPurify from \"dompurify\";\n\n// Notes are stored as HTML (rendered from Markdown when saved).\nexport function NoteBody({ note }: { note: Note }) {\n  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body_html) }} />;\n}",
-        "diff": "--- a/components/NoteBody.tsx\n+++ b/components/NoteBody.tsx\n@@ -1,6 +1,7 @@\n import type { Note } from \"@/lib/api\";\n+import DOMPurify from \"dompurify\";\n \n // Notes are stored as HTML (rendered from Markdown when saved).\n export function NoteBody({ note }: { note: Note }) {\n-  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;\n+  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body_html) }} />;\n }\n",
+        "after": "import type { Note } from \"@/lib/api\";\nimport DOMPurify from \"isomorphic-dompurify\";\n\n// Notes are stored as HTML (rendered from Markdown when saved).\nexport function NoteBody({ note }: { note: Note }) {\n  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body_html) }} />;\n}",
+        "diff": "--- a/components/NoteBody.tsx\n+++ b/components/NoteBody.tsx\n@@ -1,6 +1,7 @@\n import type { Note } from \"@/lib/api\";\n+import DOMPurify from \"isomorphic-dompurify\";\n \n // Notes are stored as HTML (rendered from Markdown when saved).\n export function NoteBody({ note }: { note: Note }) {\n-  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: note.body_html }} />;\n+  return <article className=\"prose\" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body_html) }} />;\n }\n",
         "summary": "Cleans the HTML with DOMPurify before it is rendered, so script tags and event-handler attributes are removed while normal formatting stays.",
         "followUps": [
-          "Install the sanitizer: npm install dompurify (it is not in your package.json yet, so this patch won't run until you add it)."
+          "Install the sanitizer: npm install isomorphic-dompurify (it is not in your package.json yet, so this patch won't run until you add it)."
         ],
         "verification": {
           "parses": true,
@@ -932,7 +932,7 @@
     "filesScanned": 18,
     "filesSkipped": 3,
     "commitsScanned": 10,
-    "durationMs": 110,
+    "durationMs": 117,
     "truncated": false
   },
   "notes": [

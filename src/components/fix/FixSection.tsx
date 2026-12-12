@@ -48,13 +48,16 @@ function SourceChip({ source }: { source: Patch["source"] }) {
 }
 
 /** Chartreuse "Verified" mark with a hover/focus explanation and a disclosure of the checks. */
-export function VerifiedBadge({ verification }: { verification: PatchVerification }) {
+export function VerifiedBadge({ verification, source = "rule" }: { verification: PatchVerification; source?: Patch["source"] }) {
   const tipId = useId();
   const [tip, setTip] = useState(false);
+  // An AI patch is checked on the code region the scanner captured, not the whole file: the
+  // server answering /api/fix doesn't have the rest of the file. Say so instead of implying more.
+  const what = source === "ai" ? "patched code region" : "patched file";
   const checks: [string, boolean, string][] = [
-    ["Parses", verification.parses, "The patched file still parses."],
+    ["Parses", verification.parses, `The ${what} still parses.`],
     ["Finding gone", verification.findingGone, "The same rule no longer reports this issue."],
-    ["No new issues", verification.newFindings === 0, "No rule reports anything new in the patched file."],
+    ["No new issues", verification.newFindings === 0, `No rule reports anything new in the ${what}.`],
   ];
   return (
     <details className={styles.verify}>
@@ -77,7 +80,9 @@ export function VerifiedBadge({ verification }: { verification: PatchVerificatio
         </svg>
       </summary>
       <span id={tipId} role="tooltip" className={styles.tip} data-show={tip || undefined}>
-        Shipcheck applied this patch to a copy of the file and re-ran its checks.
+        {source === "ai"
+          ? "Shipcheck applied this AI patch to a copy of the captured code region and re-ran its checks there."
+          : "Shipcheck applied this patch to a copy of the file and re-ran its checks."}
       </span>
       <div className={styles.verifyBody}>
         <ul className={styles.checks} role="list">
@@ -155,7 +160,7 @@ function PatchBlock({ finding: f, patch, rest }: { finding: Finding; patch: Patc
   return (
     <>
       <div className={styles.verifyRow}>
-        <VerifiedBadge verification={patch.verification} />
+        <VerifiedBadge verification={patch.verification} source={patch.source} />
         {patch.summary && <p className={styles.summary}>{patch.summary}</p>}
       </div>
 

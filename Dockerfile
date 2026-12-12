@@ -14,15 +14,16 @@ COPY package.json package-lock.json ./
 # --ignore-scripts: no dependency install scripts run during the build.
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
-# ---- 2. Build, then drop dev dependencies ----
+# ---- 2. Build ----
+# SHIPCHECK_STANDALONE=1 makes next.config.ts set output: "standalone", so the build writes
+# .next/standalone: server.js plus only the files and dependencies the server traced as needed.
 FROM node:22-slim AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    SHIPCHECK_STANDALONE=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build \
-  && npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
-  && rm -rf .next/cache
+RUN npm run build
 
 # ---- 3. Runtime ----
 FROM node:22-slim AS run
@@ -36,12 +37,12 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 
 WORKDIR /app
-# Only what `next start` needs. Owned by root and read-only for the app user, except .next,
-# which Next.js writes its cache into.
-COPY --from=build /app/package.json /app/next.config.ts ./
-COPY --from=build /app/node_modules ./node_modules
+# Only the standalone server, its static assets and public/. Owned by root and read-only for the
+# app user, except .next, which Next.js writes its cache into.
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-COPY --from=build --chown=node:node /app/.next ./.next
+RUN chown node:node .next
 
 # The image's built-in unprivileged user. Clones go to the system temp folder (/tmp).
 USER node
@@ -52,4 +53,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-CMD ["sh", "-c", "exec node_modules/.bin/next start -H \"$HOSTNAME\" -p \"$PORT\""]
+# server.js reads PORT and HOSTNAME from the environment.
+CMD ["node", "server.js"]

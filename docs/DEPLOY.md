@@ -15,10 +15,13 @@ VM, or your own machine.
 The repository has a `Dockerfile` (multi-stage, `node:22-slim`):
 
 1. `deps`: `npm ci --ignore-scripts` (no dependency install scripts run).
-2. `build`: `next build`, then `npm prune --omit=dev`.
-3. `run`: `node:22-slim` plus `git` and `ca-certificates`, the built `.next`, production
-   `node_modules`, running as the image's unprivileged `node` user, `next start` on `$PORT`
-   (default 3000), with a `HEALTHCHECK` on `/api/health`.
+2. `build`: `next build` with `SHIPCHECK_STANDALONE=1`, which makes `next.config.ts` set
+   `output: "standalone"` (outside Docker the normal output is kept, so `npm start` works). The build writes
+   `.next/standalone`: a `server.js` plus only the files and dependencies the server needs.
+3. `run`: `node:22-slim` plus `git` and `ca-certificates`, the standalone server, `.next/static` and
+   `public/`, running as the image's unprivileged `node` user, `node server.js` on `$PORT`
+   (default 3000), with a `HEALTHCHECK` on `/api/health`. The app files are owned by root and
+   read-only for `node`, except `.next` (Next.js writes its cache there).
 
 ```bash
 docker build -t shipcheck .
@@ -34,20 +37,23 @@ Geist once at build time and serves it from the app; browsers never contact Goog
 
 ### What was tested
 
-From the build sandbox, on the Docker engine available there:
+From the build sandbox, on the Docker engine available there (round 2, with standalone output):
 
-- The `deps` and `build` stages ran: `npm ci`, `next build` and `npm prune --omit=dev` succeeded.
-- The runtime image started as `uid=1000(node)`, served `/` and `/scan?example=demo` with HTTP 200, and
-  `next start` came up in about 0.1 s.
+- The `deps` and `build` stages ran: `npm ci` and `next build` succeeded.
+- The runtime image started as `uid=1000(node)` (it can't write to `/app`), served `/`,
+  `/scan?example=demo`, `/benchmark` and `/api/ai-status` with HTTP 200, and `/api/fix` loaded the
+  Anthropic SDK and answered with a mapped error (the sandbox container had no route out).
+- Outside Docker, a copy of `.next/standalone` in an unrelated folder (so it could not fall back to
+  the project's `node_modules`) ran a real scan of OWASP NodeGoat through `POST /api/scan` (9
+  findings, 5 verified patches) and reached Anthropic's API through `POST /api/fix`.
 - **Not tested:** the `apt-get install git ca-certificates` step. The sandbox cannot reach
   `deb.debian.org`, so the test image was built with that one step removed. Without `git`,
   `/api/health` answered `503 {"status":"degraded","git":false}` and Docker marked the container
   unhealthy, which is the intended behaviour. On a normal network the step is standard Debian usage.
 - The sandbox needed its proxy CA added to the build stages; that was done in a scratch copy of the
   Dockerfile only. The committed `Dockerfile` has no sandbox changes.
-- The test image was about 1 GB. Most of it is `node_modules` (Next.js ships native SWC binaries).
-  Next.js `output: "standalone"` in `next.config.ts` would cut that considerably; it was not switched on
-  because the config file belongs to another part of the project.
+- The image is about 420 MB (about 105 MB compressed). Before standalone output it was about 1 GB,
+  most of it `node_modules`.
 
 ## Where to host it
 
@@ -68,8 +74,8 @@ Every variable the code reads, found by searching the source for `SHIPCHECK_` an
 
 | Variable | Public server | Default | What it does |
 |---|---|---|---|
-| `PORT` | set by most hosts | `3000` | Port for `next start` (the Dockerfile passes it through). |
-| `HOSTNAME` | leave as is | `0.0.0.0` in the image | Address `next start` binds to. |
+| `PORT` | set by most hosts | `3000` | Port the server listens on (`server.js` in the image, `next start` outside it). |
+| `HOSTNAME` | leave as is | `0.0.0.0` in the image | Address the server binds to. |
 | `NEXT_PUBLIC_SITE_URL` | **set** | `http://localhost:3000` | Absolute site URL for Open Graph links. It is public by design (no secret). Must be set at **build** time, since `NEXT_PUBLIC_*` values are compiled into the page. |
 | `SHIPCHECK_PROXY_HOPS` | **set** | `0` | How many trusted proxies append to `X-Forwarded-For`. Rate limiting keys on the client address. Most container hosts and a single reverse proxy mean `1`. With `0` the left-most address is used, which a client can forge unless your edge replaces the header. Get this right or the per-client limits are meaningless. |
 | `SHIPCHECK_ALLOW_LOCAL` | **never** | unset | `1` lets the web app scan absolute folder paths on the server and also enables a local Ollama model. On a public server it lets anyone read any folder the server can read. Local use only. |
@@ -81,6 +87,7 @@ Every variable the code reads, found by searching the source for `SHIPCHECK_` an
 | `SHIPCHECK_ALLOW_BYO_KEY` | optional | on | `0` turns off bring-your-own-key AI providers. Keys are used for one request and never stored or logged. |
 | `SHIPCHECK_AI_HOSTS` | recommended | unset (any public host) | Comma-separated allow-list of hosts that bring-your-own-key requests may go to (`*.example.com` allows subdomains). Private and internal addresses are always refused. Restricting it limits what your server can be asked to call. |
 | `SHIPCHECK_AI_TIMEOUT_MS` | optional | `90000` (5 000 to 140 000) | Time limit for one remote AI request. |
+| `SHIPCHECK_STANDALONE` | set by the Dockerfile | unset | Build time only. `1` makes `next build` write standalone output (`.next/standalone/server.js`). Outside Docker leave it unset so `npm start` works. |
 
 There are no API keys to set: the server needs none. Fix PR uses a GitHub token the user pastes for
 that one request; AI providers use the user's own key the same way.

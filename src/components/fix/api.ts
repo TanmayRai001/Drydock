@@ -161,7 +161,7 @@ export async function requestAiFix(finding: Finding, provider: ProviderConfig, s
 }
 
 export async function openFixPr(
-  input: { repo: string; commit?: string; patches: (Patch & { ruleId?: string })[]; token: string; title?: string },
+  input: { repo: string; commit?: string; patches: (Patch & { ruleId: string })[]; token: string; title?: string },
   signal?: AbortSignal,
 ): Promise<FixPrResponse> {
   const res = await post("/api/fix-pr", input, signal);

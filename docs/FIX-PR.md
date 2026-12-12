@@ -13,7 +13,10 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
 1. **Validate the request** before anything touches the network. The body is JSON of at most
    256 KB: `{ repo, commit?, patches, token, title? }`. There can be up to 50 patches, and each
    `before`/`after` can be up to 20 KB. Every patch must have `verification.verified === true`, and
-   its individual checks must agree (it parses, the finding is gone, no new findings). File paths
+   its individual checks must agree (it parses, the finding is gone, no new findings). Every patch
+   must name its finding's `ruleId` (a known catalog rule; `secret.*` rules are refused because a
+   leaked key needs rotating, not a code patch), and no finding id may appear twice. The client's
+   `verified` flag is only a first filter: the server checks again in step 4b. File paths
    must be relative, with no `..`, `.` or empty segments, no leading `/`, no `.git` segment, no
    backslashes and no control characters. `before` must have exactly `endLine - startLine + 1`
    lines. Patches in the same file must not overlap. The repository URL goes through the same
@@ -36,6 +39,17 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
    being moved are a conflict. Lines are compared without their line endings, so CRLF files match.
    Lines that aren't changed keep their original bytes, and new lines use the file's main line
    ending. A UTF-8 byte-order mark is kept.
+4b. **Re-check every patched file on the server** (`src/engine/fix/recheck.ts`). The client's
+   verification can't be trusted: the request comes from a browser, and AI patches were checked on a
+   code region only. So Shipcheck runs its own rules on the whole file before and after patching,
+   statically (nothing from the repository is run). For each patch: the original file must report
+   the claimed rule inside the patch's lines, the patched file must still parse, that rule must no
+   longer fire in the replaced lines, and no rule may report more issues in the file than before
+   (minus the ones fixed). Files Shipcheck doesn't analyse (not JavaScript or TypeScript, minified,
+   vendored, too large) are refused. Any failure is `409 conflict` and **nothing is created**. The
+   re-check has a 20 second budget for the whole request. It looks at one file at a time, so an
+   issue that spans files (a value tainted in one file and used in another) is outside what it can
+   prove.
 5. **Write one commit** with the Git Data API: one blob per file, then one tree on top of the base
    tree, then one commit. The commit message lists every fix.
 6. **Create the branch** `shipcheck/fix-<shortsha>-<UTC timestamp>` (`POST /git/refs`), pointing
@@ -48,11 +62,11 @@ Response: `200 { url, branch, number }`, or `{ code, message }` with:
 
 | code | status | when |
 |---|---|---|
-| `bad_request` | 400 (413 body too large, 415 not JSON) | invalid or unverified input, file over 1 MB |
+| `bad_request` | 400 (413 body too large, 415 not JSON) | invalid or unverified input, unknown or secret rule, file over 1 MB, re-check over its time budget |
 | `unauthorized` | 401 | GitHub rejected the token |
 | `forbidden` | 403 | no push permission, archived, token lacks a permission, cross-site request |
 | `not_found` | 404 | repository not found, or the token can't see it |
-| `conflict` | 409 | code changed since the scan, ambiguous match, file gone, branch or PR already exists |
+| `conflict` | 409 | code changed since the scan, ambiguous match, file gone, the server re-check failed, branch or PR already exists |
 | `rate_limited` | 429 | our limits, or GitHub's primary or secondary rate limit (`Retry-After` set) |
 | `github_error` | 502 | GitHub 5xx, unexpected 422, timeouts, network failures, refused redirects |
 | `internal` | 500 | a bug on our side |
@@ -76,15 +90,16 @@ Blobs, trees and commits that no branch points at are invisible, and GitHub garb
 For each patch the description shows:
 
 - the file and line range;
-- the rule (when the client sends the optional `ruleId`, a catalog rule id);
+- the rule (the patch's `ruleId`, a catalog rule id);
 - the plain-English summary;
-- a verification line: parses, issue gone on re-scan, no new issues, and whether the patch came
-  from a rule template or an AI draft that was re-verified;
+- a verification line: parses, issue gone on re-scan, no new issues in the file, whether the patch
+  came from a rule template or an AI draft, and that the check was redone on the whole file at the
+  base commit (step 4b). Verification text sent by the client is not shown;
 - a note when the code had moved;
 - a "Still to do" checklist of follow-ups.
 
-Secret fixes always get a "Rotate the key" item, because removing a key from code does not
-un-leak it. A callout says that re-scan verification is not a test suite and that every change
+Patches for leaked secrets are refused (see step 1): Shipcheck never patches them, because removing a
+key from code does not un-leak it, and the scan result tells you to rotate it instead. A callout says that re-scan verification is not a test suite and that every change
 should be reviewed and tested before merging.
 
 Text from the request is untrusted. A scanned repository controls its file names, and AI-drafted

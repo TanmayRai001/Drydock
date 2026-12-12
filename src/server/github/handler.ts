@@ -77,7 +77,7 @@ export function createFixPrHandler(options: FixPrHandlerOptions = {}) {
 
     const started = Date.now();
     try {
-      const result = await createFixPr(input, { fetch: options.fetch, now: options.now, callTimeoutMs: options.callTimeoutMs, overallTimeoutMs: options.overallTimeoutMs });
+      const result = await createFixPr(input, { fetch: options.fetch, now: options.now, callTimeoutMs: options.callTimeoutMs, overallTimeoutMs: options.overallTimeoutMs, recheck: options.recheck });
       return jsonResponse(200, result);
     } catch (err) {
       if (err instanceof FixPrError) {

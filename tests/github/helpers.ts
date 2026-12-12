@@ -123,7 +123,7 @@ export function fakeGitHub(opts: FakeOptions = {}) {
 
 let seqId = 0;
 
-export function makePatch(over: Partial<Patch> & { ruleId?: string } = {}): Patch & { ruleId?: string } {
+export function makePatch(over: Partial<Patch> & { ruleId?: string } = {}): Patch & { ruleId: string } {
   const before = over.before ?? "const q = `SELECT * FROM users WHERE id = ${req.query.id}`;";
   const after = over.after ?? "const q = \"SELECT * FROM users WHERE id = $1\";";
   const startLine = over.startLine ?? 2;
@@ -140,7 +140,7 @@ export function makePatch(over: Partial<Patch> & { ruleId?: string } = {}): Patc
     summary: over.summary ?? "Use a parameterised query instead of building SQL from user input.",
     followUps: over.followUps ?? [],
     verification: over.verification ?? { parses: true, findingGone: true, newFindings: 0, verified: true },
-    ...(over.ruleId ? { ruleId: over.ruleId } : {}),
+    ruleId: over.ruleId ?? "inject.sql",
   };
 }
 

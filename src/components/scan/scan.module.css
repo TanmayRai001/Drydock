@@ -162,6 +162,11 @@
   text-decoration-color: var(--accent);
 }
 
+.exampleSecondary {
+  display: block;
+  color: var(--muted);
+}
+
 .privacy {
   display: flex;
   align-items: flex-start;

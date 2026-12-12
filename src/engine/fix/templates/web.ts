@@ -43,7 +43,11 @@ export const dangerousHtmlTemplate: Template = (ctx) => {
   const deps = dependencies(ctx.files, ctx.file.path);
   const already = ["isomorphic-dompurify", "dompurify"].find((m) => ensureBinding(ctx, { module: m, kind: "default", name: "DOMPurify" })?.added === false);
   const serverSide = !/^\s*["']use client["']/m.test(ctx.content) && (/^(src\/)?(app|pages\/api|server|routes|api)\//.test(ctx.file.path) || /require\(\s*["']express["']\)|from\s+["']express["']/.test(ctx.content));
-  const mod = already ?? (deps.has("isomorphic-dompurify") ? "isomorphic-dompurify" : deps.has("dompurify") ? "dompurify" : serverSide ? "isomorphic-dompurify" : "dompurify");
+  // Frameworks that render components on the server (Next.js renders even "use client"
+  // components there first). Plain DOMPurify has no sanitize() without a browser window, so
+  // those projects need the isomorphic build.
+  const ssr = serverSide || ["next", "@remix-run/react", "@remix-run/node", "gatsby", "astro", "nuxt", "@sveltejs/kit"].some((d) => deps.has(d));
+  const mod = already ?? (deps.has("isomorphic-dompurify") ? "isomorphic-dompurify" : deps.has("dompurify") && !ssr ? "dompurify" : ssr ? "isomorphic-dompurify" : "dompurify");
   // A plain browser script (no modules) can't import the sanitizer.
   if (!already && !ctx.style.esm && !/\brequire\s*\(/.test(ctx.content)) return null;
   const b = ensureBinding(ctx, { module: mod, kind: "default", name: "DOMPurify" });
@@ -140,10 +144,13 @@ export const redirectTemplate: Template = (ctx) => {
   // NextResponse.redirect needs an absolute URL; that is a different fix.
   if (/^(NextResponse|Response)\.redirect$/.test(memberPath(callee)?.join(".") ?? "")) return null;
   const q = ctx.style.quote;
-  const RE = "/^\\/(?![\\/\\\\])/";
+  // A single "/" first, then no space or control character anywhere: browsers drop tabs and
+  // newlines from URLs, so "/\t/evil.example" would become "//evil.example" where a framework
+  // writes the Location header as is. The value is always a string (a query array would not be).
+  const RE = "/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/";
   const edits: Edit[] = [];
   let v: string;
-  if (unwrap(target)?.type === "Identifier") v = src(ctx.content, target);
+  if (unwrap(target)?.type === "Identifier") v = `String(${src(ctx.content, target)})`;
   else {
     v = freshName(src(ctx.content, scopeOf(loc)), "redirectTarget");
     const ins = insertBeforeStatement(ctx, loc, [
@@ -156,7 +163,7 @@ export const redirectTemplate: Template = (ctx) => {
   edits.push({ start: target.start ?? 0, end: target.end ?? 0, text: `${RE}.test(${v}) ? ${v} : ${q}/${q}` });
   return {
     edits,
-    summary: "Only follows the redirect when the target is a path on this site (starts with a single \"/\"); anything else, such as a full URL to another site, goes to \"/\" instead.",
+    summary: "Only follows the redirect when the target is a path on this site (a single \"/\" first, no spaces or control characters); anything else, such as a full URL to another site, goes to \"/\" instead.",
     followUps: ["If you need to redirect to a few external sites, compare the full origin against an allow-list instead."],
   };
 };

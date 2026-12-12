@@ -3,17 +3,40 @@
 A zero-config security pre-flight check for JavaScript and TypeScript repositories. Paste a public
 GitHub URL (or point the CLI at a folder) and Shipcheck reports leaked keys, injection, unsafe
 rendering and risky configuration, explains each finding in plain English, and tells you which
-three to fix first.
+three to fix first. Where a rule has a fix template, it also shows a **verified patch**: a diff that
+Shipcheck applied to a copy of the file and re-scanned before showing it. You can download the
+patches, or open them as a pull request on a repository you can push to.
 
 It is built for code written quickly, often with an AI assistant, by people who are about to ship
 it. Detection is deterministic: the same repository gets the same report every time, and the code
 is read, never run.
 
-![Example report for OWASP NodeGoat](docs/screenshots/scan-example-1440.png)
+![Example report for the demo app, with verified fixes](docs/screenshots/scan-example-1440.png)
 
-More screenshots: [landing page](docs/screenshots/landing-1440.png) ([phone](docs/screenshots/landing-390.png)),
+More screenshots: [a verified fix as a diff](docs/screenshots/fix-diff-1440.png) ([phone](docs/screenshots/fix-diff-390.png)),
+[landing page](docs/screenshots/landing-1440.png) ([phone](docs/screenshots/landing-390.png)),
 [example report on a phone](docs/screenshots/scan-example-390.png),
 [benchmark page](docs/screenshots/benchmark-1440.png).
+
+Try it without scanning anything: `/scan?example=demo` shows the stored report for a small app built
+to be insecure ([docs/DEMO.md](docs/DEMO.md)), and `/scan?example=nodegoat` the one for OWASP NodeGoat.
+
+## Features
+
+- **Deterministic findings** with a plain-English explanation, the traced flow, a score and the three
+  fixes to do first.
+- **Verified patches** for injection, command execution, `eval`, path traversal, open redirects,
+  unsafe HTML and CORS. A patch is shown only if the patched file still parses, the same rule no
+  longer fires there, and no new finding appears. Leaked keys get no code patch: the report tells you
+  to rotate them. Each patch has a red/green diff (split or unified), a `.patch` download that
+  `git apply` accepts, and a combined download for all of them.
+- **A fix prompt for every finding**, ready to paste into your own AI coding tool.
+- **Fix PR** ([docs/FIX-PR.md](docs/FIX-PR.md)): open the selected patches as one pull request,
+  with a GitHub token you paste in for that request. The server re-checks every patch on the whole
+  file before committing.
+- **Optional AI** ([docs/AI.md](docs/AI.md)): a local model through Ollama, or your own Anthropic or
+  OpenAI-compatible key, rewrites the explanation and drafts a patch. The rules still decide what is a
+  bug, and an AI patch is shown only if Shipcheck's re-scan verifies it. Off by default.
 
 ## What it checks
 
@@ -93,9 +116,20 @@ read the files of any folder the server can read.
 |---|---|---|
 | `SHIPCHECK_ALLOW_LOCAL` | unset | Set to `1` to allow absolute folder paths in the web app and API. Local use only. |
 | `SHIPCHECK_PROXY_HOPS` | `0` | Number of trusted proxies that append to `X-Forwarded-For`. With `0`, the left-most address is used, which is only trustworthy if your edge proxy replaces the header. |
+| `SHIPCHECK_ENABLE_OLLAMA` | unset | Set to `1` to allow the local Ollama AI provider. |
+| `SHIPCHECK_OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens (server-side only). |
+| `SHIPCHECK_OLLAMA_MODEL` | unset | Ollama model used when the browser doesn't pick one. |
+| `SHIPCHECK_OLLAMA_TIMEOUT_MS` | `90000` | Per-request timeout for Ollama. |
+| `SHIPCHECK_OLLAMA_NUM_CTX` | `8192` | Context window requested from Ollama. |
+| `SHIPCHECK_ALLOW_BYO_KEY` | on | Set to `0` to turn off the bring-your-own-key AI providers. |
+| `SHIPCHECK_AI_HOSTS` | any public host | Comma-separated allow-list of OpenAI-compatible hosts. Recommended on a public deployment. |
+| `SHIPCHECK_AI_TIMEOUT_MS` | `90000` | Per-request timeout for remote AI providers. |
+| `SHIPCHECK_STANDALONE` | unset | Build time only: `1` builds Next.js standalone output (the Dockerfile sets it). |
 | `NEXT_PUBLIC_SITE_URL` | unset | Absolute site URL used for Open Graph metadata. |
 
-There are no API keys, databases or accounts.
+Details: [docs/AI.md](docs/AI.md) for the AI variables, [docs/DEPLOY.md](docs/DEPLOY.md) for hosting
+(including the Dockerfile). The server holds no API keys, databases or accounts: AI keys and GitHub
+tokens are sent by the browser for one request and never stored.
 
 ## Scanner security model
 
@@ -147,22 +181,34 @@ Known misses are listed one by one rather than summarised as a recall number. Fu
 - Secret detection is pattern based. A key in an unusual format can be missed, and a random-looking
   test value can be reported (it is marked "needs review").
 - A clean report means these rules found nothing. It is not a security audit.
+- "Verified" means Shipcheck's own rules re-checked the patched code statically. It does not prove
+  the patch keeps the app's behaviour, and nothing is run. AI patches are checked on the captured code
+  region only (Fix PR re-checks the whole file). Review and test every patch before merging.
 
 ## Roadmap
 
+Built:
+
+- **Verified patches**, shown only if a re-scan of the patched code comes back clean.
+- **Fix PR**: open verified patches as a pull request on repositories you can push to.
+- **Optional AI** explanations and patches through a local model or your own key. Rules still decide
+  what is a bug.
+
 Next (not built yet):
 
-- **Verified patches:** a suggested diff, shown only if a re-scan of the patched code comes back clean.
-- **Fix PR:** open the verified patch as a pull request on repositories you own.
-- **Optional AI explanations:** through a local model or your own key. Rules still decide what is a bug.
+- **Python support.**
+- **A GitHub App**, so Fix PR works without pasting a token.
+- **A CI check** that runs Shipcheck on every pull request.
 
 ## Project structure
 
 ```
 src/
-  app/                 Next.js App Router: landing page, /scan, /benchmark, /api/scan
+  app/                 Next.js App Router: landing page, /scan, /benchmark and the API routes
+                       (/api/scan, /api/fix, /api/fix-pr, /api/ai-status, /api/health)
   components/site/     Landing page sections, Nav, Footer, Button
   components/scan/     Scan form, progress, report, Markdown export
+  components/fix/      Diff view, verified badge, patch downloads, AI settings, Fix PR dialog
   engine/              The scanner (server only)
     github-url.ts      The single GitHub URL parser
     fetch.ts           Safe clone and local-folder access
@@ -170,13 +216,21 @@ src/
     detectors/         secrets.ts, history.ts, code.ts and code/ (AST rules and taint)
     rules/             Rule catalog: titles, explanations, fixes, CWE references
     score.ts, scan.ts  Scoring and the scan pipeline
-  server/scan/         API helpers: body parsing, rate limits, target validation, protocol
-  data/examples/       Stored example report (OWASP NodeGoat)
+    fix/               Patch engine: templates, verification, server re-check, fix prompts
+    llm/               Optional AI layer: providers, SSRF-safe transport, prompt and reply parsing
+  server/scan/         /api/scan helpers: body parsing, rate limits, target validation, protocol
+  server/fix/          /api/fix request validation and protocol
+  server/github/       Fix PR: GitHub client, validation, patch application, PR text
+  data/examples/       Stored example reports (demo app, OWASP NodeGoat)
 scripts/
   scan.ts              CLI
   bench-code.ts        Benchmark runner for the code rules
-tests/                 engine/, code/ and review/ test suites
-docs/                  DECISIONS.md, DESIGN.md, BENCHMARK.md, REVIEW.md, screenshots/
+  make-demo-repo.ts    Writes the insecure demo app
+  make-examples.ts     Rebuilds the stored example reports
+tests/                 engine/, code/, fix/, fix-ui/, llm/, github/, demo/, review/ and review2/
+                       suites (514 tests, `npm test`)
+docs/                  DECISIONS.md, DESIGN.md, BENCHMARK.md, REVIEW.md, AI.md, FIX-PR.md,
+                       DEPLOY.md, DEMO.md, screenshots/
 ```
 
 ## License

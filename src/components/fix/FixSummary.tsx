@@ -27,6 +27,7 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
   const items: FixItem[] = result.findings.filter((f) => f.patch?.verification?.verified).map((f) => ({ finding: f, patch: f.patch! }));
   const total = result.findings.length;
   const n = items.length;
+  const aiCount = items.filter((it) => it.patch.source === "ai").length;
 
   const onDownloadAll = () => {
     if (!n) return;
@@ -62,7 +63,8 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
         </div>
         <p className={styles.fine} id={noneId}>
           {n
-            ? "Shipcheck applied each patch to a copy of the file and re-ran its checks: it parses, the finding is gone and nothing new appeared."
+            ? "Shipcheck applied each patch to a copy of the file and re-ran its checks: it parses, the finding is gone and nothing new appeared." +
+              (aiCount ? " AI patches were re-checked on the code region captured with the finding, not the whole file." : "")
             : "No verified patches for these findings. Every finding has a fix prompt you can paste into your AI coding tool."}
         </p>
       </div>

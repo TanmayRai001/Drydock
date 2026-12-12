@@ -49,6 +49,7 @@ All values live in `src/app/globals.css`. Names are a shared contract with the a
 - Hero: enters once on load. `[data-enter]` with `--d` stagger index, 80ms steps, 560ms, transform and opacity only. The app frame rises 18px over 800ms.
 - Hover: buttons step up 1px and press to `scale(0.98)` on click; the trailing arrow nudges 2px; nav and footer links draw an underline; the logo mark rotates a few degrees. Feature cards are not links, so they change ground on hover and do not lift.
 - The one dealt moment: the history timeline in `#history`. It plays once when 35% of it is in view: the commit line draws, the key is added at `3f9c1a2`, the `.env` deletion appears at `71fe3b9`, then a red band runs from the key commit to HEAD and the "still in history" verdict lands. About three seconds, no loop, no scroll-jacking. A "Replay timeline" button re-runs it.
+- Fix UI (`src/components/fix/`): no entrance motion on report content. Hover and press use the same 1px/`scale(0.98)` steps as the site; the split/unified toggle and the AI settings only change colour (`--dur-1`). The Fix PR dialog pops in (`--dur-2`, 8px rise, opacity and a 1% scale); the AI settings sheet slides in from the right (`--dur-3`, 24px); backdrops fade. The only looping motion in the product is the busy spinner while an AI or Fix PR request runs, and it stops when the request ends. All of these are applied only under `prefers-reduced-motion: no-preference`.
 - No fade-in-on-scroll for sections, no parallax, tilt, carousels or auto-rotating tabs.
 - Reduced motion: the global rule in `globals.css` collapses durations; the entrance keyframes and timeline transitions are only applied under `prefers-reduced-motion: no-preference`. The timeline's server-rendered state is the finished state, so nothing is hidden without JavaScript or with motion off, and the replay button is not offered.
 
@@ -68,4 +69,12 @@ All values live in `src/app/globals.css`. Names are a shared contract with the a
 
 ## Honesty rules for copy
 
-Current features only: repo scan, the rule families plus secret detection, the 20-commit history hunt, score with explained deductions, three to fix first, plain-English blast radius, traced flows, local mode, open source, free. Verified patches, Fix PR and AI explanations appear only in the Roadmap section under a "Next" label. No customers, testimonials or logos. Benchmark numbers appear only on `/benchmark`, copied from `docs/BENCHMARK.md`. The sample repo `pinewood/notes-api` and its findings are illustrative.
+Current features only: repo scan, the rule families plus secret detection, the 20-commit history hunt, score with explained deductions, three to fix first, plain-English blast radius, traced flows, verified patches, Fix PR, optional AI, local mode, open source, free. The Roadmap "Next" column lists only things that are not built (Python support, a GitHub App, a CI check). No customers, testimonials or logos. Benchmark numbers appear only on `/benchmark`, copied from `docs/BENCHMARK.md`. The sample repo `pinewood/notes-api` and its findings are illustrative.
+
+Rules for the fix features:
+
+- "Verified" is used only for a patch whose verification passed, and the badge's disclosure lists the three checks it means: parses, the finding is gone, no new findings. Never "safe", "secure" or "tested": nothing is run, and the checks don't prove behaviour is kept. Every patch view says to review it.
+- An AI patch says it is an AI draft, and its badge says it was re-checked on the captured code region, not the whole file. The Fix PR text says the server re-checked each file at the base commit, because it did.
+- The landing diff (`VerifiedFix.tsx`) is the real SQL patch from the demo report, not a mock-up; tests/demo checks that it matches `src/data/examples/demo.json`.
+- Leaked keys never get a patch or a "fixed" state: the copy always says to rotate the key, because deleting it from the code doesn't un-leak it.
+- AI copy says what leaves the machine ("the finding's code region goes to Anthropic"), names the cost (billed to your account, or $0 locally), and never implies the model finds bugs.

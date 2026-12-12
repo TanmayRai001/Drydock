@@ -1,7 +1,7 @@
 /** POST /api/fix and GET /api/ai-status, called directly (no dev server). */
 import assert from "node:assert/strict";
 import { after, afterEach, describe, it } from "node:test";
-import { GET as aiStatus } from "../../src/app/api/ai-status/route";
+import { aiStatusResponse as aiStatus } from "../../src/server/fix/ai-status";
 import { POST } from "../../src/app/api/fix/route";
 import { fixDeps } from "../../src/engine/llm";
 import { AiError } from "../../src/engine/llm/errors";

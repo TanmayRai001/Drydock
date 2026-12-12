@@ -104,7 +104,7 @@ describe("markdown: untrusted text cannot ping, link or inject", () => {
     const patches = valid(
       makePatch({
         findingId: "x1",
-        ruleId: "secret.hardcoded",
+        ruleId: "config.cors",
         file: "src/@admin/`evil`<b>.ts",
         summary: "Ping @octocat and see <script>alert(1)</script> [here](https://evil.example) #1",
         followUps: ["Tell @security-team", "Set KEY in your host"],
@@ -118,7 +118,7 @@ describe("markdown: untrusted text cannot ping, link or inject", () => {
     assert.ok(!body.replace("``src/@admin/`evil`<b>.ts``", "").includes("<b>"), "raw HTML only inside the code span");
     assert.ok(body.includes("``src/@admin/`evil`<b>.ts``"));
     assert.ok(!/#\d/.test(body));
-    assert.match(body, /- \[ \] Rotate the key/);
+    assert.ok(!body.includes("hidden"), "the client's own verification note is not repeated");
     assert.ok(body.includes(`- [ ] Tell @${ZWJ}security\\-team`));
     assert.match(body, /Review each change and run your tests/);
 
@@ -127,7 +127,13 @@ describe("markdown: untrusted text cannot ping, link or inject", () => {
   });
 
   it("does not add a second rotate item when one exists, and caps the body size", () => {
-    const one = valid(makePatch({ ruleId: "secret.hardcoded", followUps: ["Rotate the key now"] }));
+    // Secret patches are refused by validation (and never generated); the rotate item is a
+    // second line of defence in the body builder, so it is tested on a hand-built patch.
+    assert.equal(validateFixPrBody(requestBody({ patches: [makePatch({ ruleId: "secret.hardcoded" })] })).ok, false);
+    const secretPatch = { ...valid(makePatch())[0], ruleId: "secret.hardcoded" };
+    const none = buildBody({ patches: [{ ...secretPatch, followUps: [] }], placements: new Map(), baseBranch: "main", headSha: "a".repeat(40) });
+    assert.match(none, /- \[ \] Rotate the key/);
+    const one = [{ ...secretPatch, followUps: ["Rotate the key now"] }];
     const b = buildBody({ patches: one, placements: new Map(), baseBranch: "main", headSha: "a".repeat(40) });
     assert.equal(b.match(/Rotate/g)?.length, 1);
 

@@ -18,6 +18,8 @@ export interface VerifyOptions {
   scope?: string;
   /** Pre-parsed original, to save a parse. */
   originalAst?: t.File | null;
+  /** Findings of the original file (same config index), to save a re-analysis per patch. */
+  originalFindings?: Finding[] | null;
 }
 
 function parseErrors(ast: t.File | null): number {
@@ -108,7 +110,7 @@ export function verifyPatched(file: SourceFile, patched: string, finding: Findin
   const c = changedLines(file.content, patched);
   const patchedFile: SourceFile = { ...file, content: patched };
   const cs = opts.configSecrets ?? new Map<string, ConfigSecret>();
-  const before = origAst ? analyzeFile(file, undefined, cs, origAst) : null;
+  const before = opts.originalFindings !== undefined ? opts.originalFindings : origAst ? analyzeFile(file, undefined, cs, origAst) : null;
   const after = analyzeFile(patchedFile, undefined, cs, newAst);
   if (!after) return fail({ parses: true }, "The code checks could not run on the patched file.");
 

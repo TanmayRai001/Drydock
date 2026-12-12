@@ -23,7 +23,9 @@ const CONFIG = ["export const config = {", '  stripeKey: "sk_live_REDACTED",', "
 
 function setup(fake: FakeOptions = {}, limits?: Parameters<typeof createFixPrHandler>[0]) {
   const gh = fakeGitHub({ files: { "src/db.ts": DB, "src/config.ts": CONFIG }, ...fake });
-  const POST = createFixPrHandler({ fetch: gh.fetch, now: () => NOW, ...limits });
+  // These tests cover the GitHub request flow with stand-in code, so the server-side re-check
+  // is stubbed here. It runs for real in tests/review2/fix-pr-recheck.test.ts.
+  const POST = createFixPrHandler({ fetch: gh.fetch, now: () => NOW, recheck: () => ({ ok: true }), ...limits });
   return { gh, POST };
 }
 
@@ -54,7 +56,7 @@ const p2 = () =>
 const p3 = () =>
   makePatch({
     findingId: "key1",
-    ruleId: "secret.hardcoded",
+    ruleId: "config.cors",
     file: "src/config.ts",
     startLine: 2,
     before: '  stripeKey: "sk_live_REDACTED",',
@@ -141,9 +143,9 @@ describe("fix-pr: happy path", () => {
     assert.match(pr.body, /### 1\. `src\/db\.ts` \(line 2\)/);
     assert.match(pr.body, /### 3\. `src\/config\.ts` \(line 2\)/);
     assert.match(pr.body, /\*\*Verification:\*\* parses/);
-    assert.match(pr.body, /- \[ \] Rotate the key/);
     assert.match(pr.body, /- \[ \] Set STRIPE\\_KEY in your host/);
-    assert.match(pr.body, /verified by re-scanning/i);
+    assert.match(pr.body, /- \[ \] Set STRIPE\\_KEY in your host/);
+    assert.match(pr.body, /re-scanned every patched file/i);
     assert.match(pr.body, /Review each change and run your tests/);
   });
 
@@ -468,6 +470,7 @@ describe("fix-pr: token safety", () => {
       // An internal error whose message contains the token.
       const POST = createFixPrHandler({
         fetch: fakeGitHub({ files: { "src/db.ts": DB } }).fetch,
+        recheck: () => ({ ok: true }),
         now: () => {
           throw new Error(`clock broke near ${TOKEN}`);
         },
@@ -532,6 +535,7 @@ describe("fix-pr: abuse limits", () => {
         return gh.fetch(u, init);
       },
       limits: { maxConcurrent: 1 },
+      recheck: () => ({ ok: true }),
     });
     const first = POST(jsonRequest(requestBody({ patches: [p1()] })));
     const second = await call(POST, requestBody({ patches: [p1()] }));

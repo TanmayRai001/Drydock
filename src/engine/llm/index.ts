@@ -5,7 +5,7 @@
 // verifyPatch) says it parses, removes the finding and adds nothing new. See docs/AI.md.
 //
 // Server-only module (uses node:https and node:crypto). Browser code may `import type` from here.
-import { patchFromReplacement } from "../fix";
+import { hasRedactionMark, patchFromReplacement } from "../fix";
 import type { Finding, Patch } from "../types";
 import { AiError } from "./errors";
 import { parseModelReply } from "./parse";
@@ -44,6 +44,7 @@ export const NOTES = {
   noContext: "Shipcheck didn't capture a code region for this finding, so there is nothing for the AI to rewrite. Use the fix prompt instead.",
   unverified: "The AI's patch didn't pass verification, so it isn't shown.",
   dismissive: "The AI's explanation questioned the finding itself, so it was dropped. Detection is decided by Shipcheck's rules, not the AI.",
+  redacted: "This code contains a secret that Shipcheck redacted, so an AI patch couldn't match your real file. Rotate the key and use the fix prompt instead.",
 } as const;
 
 /** Seam for tests: the patch engine's builder/verifier. Production code never reassigns it. */
@@ -104,7 +105,9 @@ export async function runAiFix(finding: Finding, config: ProviderConfig, signal?
   if (parsed.explanationDropped === "dismissive") notes.push(NOTES.dismissive);
 
   let patch: Patch | null = null;
-  if (parsed.replacement?.ok) {
+  if (hasRedactionMark(original)) {
+    notes.push(NOTES.redacted);
+  } else if (parsed.replacement?.ok) {
     patch = verifiedAiPatch(finding, parsed.replacement.code);
     if (!patch) notes.push(NOTES.unverified);
   } else {

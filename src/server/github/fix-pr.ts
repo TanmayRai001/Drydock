@@ -1,3 +1,4 @@
+import { recheckFile, type RecheckResult, type RecheckTarget } from "@/engine/fix/recheck";
 import { parseGitHubUrl } from "@/engine/github-url";
 import { applyPatchesToFile, type Placement } from "./apply";
 import { encodePath, GitHubClient, GitHubHttpError } from "./client";
@@ -29,7 +30,13 @@ export interface FixPrDeps {
   now?: () => Date;
   callTimeoutMs?: number;
   overallTimeoutMs?: number;
+  /** Server-side re-verification of each patched file (tests may replace it; production never does). */
+  recheck?: (path: string, original: string, patched: string, targets: RecheckTarget[]) => RecheckResult;
 }
+
+/** Total time the server-side re-check of all patched files may take. */
+const RECHECK_BUDGET_MS = 20_000;
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 type Step = "repo" | "base" | "read" | "write" | "branch" | "pr";
 
@@ -179,7 +186,7 @@ export async function createFixPr(input: FixPrInput, deps: FixPrDeps = {}): Prom
   });
 
   try {
-    return await run(gh, input, deps);
+    return await run(gh, input, deps, signal);
   } catch (err) {
     if (overall.signal.aborted && !(err instanceof FixPrError && err.code !== "github_error")) {
       throw new FixPrError("github_error", "Opening the pull request took longer than a minute, so Shipcheck stopped. Nothing was opened. Please try again.");
@@ -190,7 +197,7 @@ export async function createFixPr(input: FixPrInput, deps: FixPrDeps = {}): Prom
   }
 }
 
-async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps): Promise<FixPrSuccess> {
+async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps, signal?: AbortSignal): Promise<FixPrSuccess> {
   // 1. Repository and permission.
   const repoInfo = await step("repo", () => gh.get<RepoInfo>(`/repos/${input.owner}/${input.repo}`));
   const info = repoInfo.data;
@@ -241,8 +248,33 @@ async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps): Promis
     const applied = applyPatchesToFile(original.slice(bom.length), file, byFile.get(file)!);
     if (!applied.ok) throw new FixPrError("conflict", applied.reason + " No branch or pull request was created.");
     for (const pl of applied.placements) placements.set(pl.findingId, pl);
-    return { file, content: bom + applied.content, mode: entries.get(file)!.mode };
+    return { file, original: original.slice(bom.length), content: bom + applied.content, patchedText: applied.content, mode: entries.get(file)!.mode };
   });
+
+  // 3b. Re-verify every patched file on the server. The request's `verification` flags are a
+  // client's claim; this is what makes "verified" in the pull request true. Nothing is written
+  // until every file passes.
+  const recheck = deps.recheck ?? recheckFile;
+  const deadline = Date.now() + RECHECK_BUDGET_MS;
+  for (const f of patched) {
+    await yieldToEventLoop();
+    signal?.throwIfAborted();
+    if (Date.now() > deadline) {
+      throw new FixPrError("bad_request", "Re-checking the patched files took too long, so nothing was opened. Select fewer patches and try again.");
+    }
+    const targets: RecheckTarget[] = byFile.get(f.file)!.map((p) => {
+      const pl = placements.get(p.findingId);
+      return {
+        id: p.findingId,
+        ruleId: p.ruleId,
+        startLine: pl?.startLine ?? p.startLine,
+        endLine: pl?.endLine ?? p.endLine,
+        newLineCount: p.after === "" ? 0 : p.after.split("\n").length,
+      };
+    });
+    const r = recheck(f.file, f.original, f.patchedText, targets);
+    if (!r.ok) throw new FixPrError("conflict", `${r.reason} Nothing was opened.`);
+  }
 
   // 4. One blob per file, one tree, one commit.
   const title = buildTitle(input.patches.length, input.title);

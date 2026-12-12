@@ -87,3 +87,33 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 
 - **Chosen:** a Content-Security-Policy, frame blocking, nosniff, referrer and permissions policies, set in `next.config.ts`.
 - **Trade-off:** scripts still need `'unsafe-inline'`. Nonces would force every page to render dynamically and lose static prerendering. That's acceptable for v1 because the app renders no user HTML.
+
+## D15. Patches are shown only when verified, and "verified" has one fixed meaning
+
+- **Chosen:** a fix template or AI draft becomes a patch only if Shipcheck applies it to a copy of the code and its own rules then agree on three things: the patched code parses, the rule that reported the finding no longer fires in the replaced lines, and no rule reports anything new. Anything else is dropped, and the finding keeps its fix prompt. The check is static: nothing from the repository is installed or run.
+- **Rejected:** showing unverified suggestions with a warning label; calling a patch "safe" or "tested"; running the project's tests in a sandbox.
+- **Why:** a wrong patch from a security tool does more harm than no patch, because people trust it. A fixed, narrow meaning is something we can prove every time and explain in one tooltip. Running repository code would break D6. The cost is honesty about scope: "verified" doesn't prove behaviour is kept, and for AI patches from `/api/fix` the check covers only the code region captured with the finding (the server doesn't have the rest of the file). The UI and docs/AI.md say so, and Fix PR re-checks the whole file (D18).
+
+## D16. No code patches for leaked secrets
+
+- **Chosen:** secret findings never get a patch, in the scan, from the AI layer, or through Fix PR (the server refuses `secret.*` patches). The report says to rotate the key, and the fix prompt explains how to move it to an environment variable.
+- **Rejected:** a template that swaps the literal for `process.env.X`.
+- **Why:** removing a key from code doesn't un-leak it: it is still in git history, logs and every clone. A green "verified fix" on a leaked key would tell the user the problem is solved when the only real fix is rotation. Patches near a secret are also withheld if their text would contain redaction marks or the secret itself (D7).
+
+## D17. The AI layer is optional, rule-bound and bring-your-own
+
+- **Chosen:** three modes: none (default), a local model through Ollama that the operator enables, or the user's own Anthropic or OpenAI-compatible key sent for one request. The model only rewrites the explanation and drafts a replacement for the captured region; it can't add, remove or re-rate findings. Repository text sits in randomly fenced data blocks, the reply is parsed defensively, and the patch goes through D15. Anthropic calls use the official SDK, with a client per request, a fixed base URL and our own error messages. OpenAI-compatible calls go through a transport that resolves DNS itself and refuses private, loopback and metadata addresses, with no redirects.
+- **Rejected:** a server-side API key paid by the project; letting the model decide true or false positives; an SDK or proxy for arbitrary hosts without SSRF checks.
+- **Why:** the $0 budget rules out paying for inference, and a server key on a public site would be abused. Keeping detection deterministic (D4) means the AI can make the output friendlier but never less correct. Scanned code is hostile, so the model's output is treated as untrusted data and must pass the same verifier as a template.
+
+## D18. Fix PR: a per-request token, one commit, branch last, re-checked on the server
+
+- **Chosen:** the user pastes a fine-grained token for one request; it's never stored or logged. Shipcheck reads the default branch, applies the patches (by line, or by an exact unique match if code moved), **re-runs its rules on every patched file at the base commit**, writes one blob per file, one tree and one commit, and only then creates the branch and opens the pull request. Any mismatch or failed re-check is a 409 and nothing is written.
+- **Rejected:** forking; an OAuth app or GitHub App (needs a server secret and hosting); creating the branch first and pushing commits to it; trusting the browser's `verified` flags.
+- **Why:** a token in one request keeps the server stateless and free. Creating the branch last means there is never a half-finished branch, and cleanup is needed only if opening the PR fails. The request comes from a browser, so its "verified" flag proves nothing: the round-2 review found a client could send any code marked as verified and get a PR whose body said it was. The server re-check makes the PR text true, and covers AI patches that were checked on a region only. A GitHub App is on the roadmap for when hosting allows it.
+
+## D19. A demo repo and deterministic stored examples
+
+- **Chosen:** `scripts/make-demo-repo.ts` writes a small, fictional notes app with one bug per rule family and a key deleted from `.env` but still in history; `scripts/make-examples.ts` scans it and OWASP NodeGoat and stores the results in `src/data/examples/`. The examples are checked before writing (no machine paths, no raw secrets) and `/scan?example=demo` is the primary example.
+- **Rejected:** a live scan on the landing page; screenshots of a real company's repository; hand-written example JSON.
+- **Why:** visitors can see verified patches without waiting for a clone, and every number and diff on the site comes from a real run of the engine. The demo is generated, so it can be rebuilt when the rules change, and a test checks that the landing page's diff still matches the stored patch.

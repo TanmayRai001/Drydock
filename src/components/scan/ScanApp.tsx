@@ -340,9 +340,12 @@ function EmptyState({
 
         <p className={styles.exampleLink}>
           Want to see what you get first?{" "}
-          <Link href="/scan?example=nodegoat">
-            View an example report for OWASP NodeGoat<span aria-hidden="true">→</span>
+          <Link href="/scan?example=demo">
+            View an example report with verified fixes<span aria-hidden="true">→</span>
           </Link>
+          <span className={styles.exampleSecondary}>
+            Or see the report for <Link href="/scan?example=nodegoat">OWASP NodeGoat</Link>.
+          </span>
         </p>
 
         <p className={styles.privacy}>
@@ -521,7 +524,7 @@ function ErrorState({
             <Button variant={onRetry && retryLabel ? "secondary" : "primary"} size="md" onClick={onScanAnother} fullOnPhone={false}>
               {view.code === "invalid_url" || view.code === "not_found" ? "Try a different URL" : "Scan a different repo"}
             </Button>
-            <Link className={styles.errorExample} href="/scan?example=nodegoat">
+            <Link className={styles.errorExample} href="/scan?example=demo">
               View the example report
             </Link>
           </div>
