@@ -5,6 +5,9 @@ node_modules
 out
 build
 coverage
+test-results
+playwright-report
+blob-report
 *.tsbuildinfo
 next-env.d.ts
 

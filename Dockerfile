@@ -21,6 +21,12 @@ FROM node:22-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
     SHIPCHECK_STANDALONE=1
+# NEXT_PUBLIC_* values are compiled into the pages by `next build`, so they are build arguments,
+# not run-time variables. Both are optional and public (no secrets):
+#   --build-arg NEXT_PUBLIC_SITE_URL=https://shipcheck.example.com
+#   --build-arg NEXT_PUBLIC_SHIPCHECK_REPO_URL=https://github.com/<owner>/<repo>
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_SHIPCHECK_REPO_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

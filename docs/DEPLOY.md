@@ -24,36 +24,54 @@ The repository has a `Dockerfile` (multi-stage, `node:22-slim`):
    read-only for `node`, except `.next` (Next.js writes its cache there).
 
 ```bash
-docker build -t shipcheck .
+docker build -t shipcheck \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://shipcheck.example.com \
+  --build-arg NEXT_PUBLIC_SHIPCHECK_REPO_URL=https://github.com/<owner>/<repo> \
+  .
 docker run --rm -p 3000:3000 -e SHIPCHECK_PROXY_HOPS=1 shipcheck
 curl http://localhost:3000/api/health   # {"status":"ok","git":true}
 ```
 
+Both build arguments are optional. `NEXT_PUBLIC_*` values are compiled into the pages by `next build`,
+so they must be passed with `--build-arg` (or however your host passes build arguments). Setting them
+with `docker run -e` has no effect.
+
 No secrets are baked into the image: `.dockerignore` keeps `.env*`, keys, `.git`, tests and docs out of
-the build context, and all configuration is read from environment variables at run time.
+the build context. Apart from the two public `NEXT_PUBLIC_*` build arguments, all configuration is read
+from environment variables at run time.
 
 The build needs network access to the npm registry and to `fonts.googleapis.com` (`next/font` downloads
 Geist once at build time and serves it from the app; browsers never contact Google).
 
-### What was tested
+### Verified
 
-From the build sandbox, on the Docker engine available there (round 2, with standalone output):
+Round 3, on the Docker engine (29.9.3) in the build sandbox. The sandbox cannot reach `deb.debian.org`,
+so **the `apt-get install git ca-certificates` step itself could not be run here.** The test image was
+built from a scratch copy of the `Dockerfile` with three differences: the `run` stage used
+`node:22-bookworm` (which already ships `git` 2.39.5) instead of `node:22-slim` plus apt, and the
+`deps` and `build` stages trusted the sandbox's proxy CA. Everything else was the committed file.
 
-- The `deps` and `build` stages ran: `npm ci` and `next build` succeeded.
-- The runtime image started as `uid=1000(node)` (it can't write to `/app`), served `/`,
-  `/scan?example=demo`, `/benchmark` and `/api/ai-status` with HTTP 200, and `/api/fix` loaded the
-  Anthropic SDK and answered with a mapped error (the sandbox container had no route out).
-- Outside Docker, a copy of `.next/standalone` in an unrelated folder (so it could not fall back to
-  the project's `node_modules`) ran a real scan of OWASP NodeGoat through `POST /api/scan` (9
-  findings, 5 verified patches) and reached Anthropic's API through `POST /api/fix`.
-- **Not tested:** the `apt-get install git ca-certificates` step. The sandbox cannot reach
-  `deb.debian.org`, so the test image was built with that one step removed. Without `git`,
-  `/api/health` answered `503 {"status":"degraded","git":false}` and Docker marked the container
-  unhealthy, which is the intended behaviour. On a normal network the step is standard Debian usage.
-- The sandbox needed its proxy CA added to the build stages; that was done in a scratch copy of the
-  Dockerfile only. The committed `Dockerfile` has no sandbox changes.
-- The image is about 420 MB (about 105 MB compressed). Before standalone output it was about 1 GB,
-  most of it `node_modules`.
+```bash
+docker build --network host -f <scratch copy> \
+  --build-arg NEXT_PUBLIC_SHIPCHECK_REPO_URL=https://github.com/example-owner/shipcheck -t shipcheck-test .
+docker run -d -p 127.0.0.1:3101:3000 -e SHIPCHECK_PROXY_HOPS=1 shipcheck-test
+```
+
+| Check | Result |
+|---|---|
+| `npm ci --ignore-scripts` and `next build` in the image | Passed (standalone output, 12 static pages). |
+| `curl /api/health` | `200 {"status":"ok","git":true}` |
+| `docker inspect` health status after the first interval | `healthy` (exit code 0) |
+| `/`, `/scan?example=demo`, `/scan?example=nodegoat`, `/benchmark`, `/api/ai-status` | All 200; an unknown path gives 404. |
+| User | `id` gives `uid=1000(node)`; the server process runs as `node`. Writing to `/app` or `/app/server.js` is refused; `/app/.next` is writable. |
+| Security headers on `/` and `/api/health` | `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` present; no `X-Powered-By`. |
+| Real scan: `POST /api/scan` with `{"target":"https://github.com/OWASP/NodeGoat"}` | NDJSON streamed back: 11 `progress` events, then one `result` (grade F, 9 findings, 5 patches all marked verified, 58 files and 20 commits scanned). `/tmp` was empty afterwards. For this run only, the container used the host network and the sandbox proxy and CA, so `git clone` could reach github.com. |
+| GitHub links | With `NEXT_PUBLIC_SHIPCHECK_REPO_URL` set: 4 links to that URL on `/`. Built without it: no GitHub links at all. |
+| Without `git` (`node:22-slim`, apt step removed) | `503 {"status":"degraded","git":false}`, as intended. |
+| Size | The test image is 1.72 GB, almost all of it the full `node:22-bookworm` base. The same build on `node:22-slim` without `git` is 424 MB on disk (105 MB compressed); the app layers are about 73 MB. The real image adds `git` and its dependencies on top of that; that number could not be measured here. |
+
+The CI workflow (`.github/workflows/ci.yml`) builds the real `Dockerfile`, including the apt step, on
+every push and pull request, and smoke-tests `/api/health` (`"git":true`), the `node` user and `/`.
 
 ## Where to host it
 
@@ -68,6 +86,24 @@ From the build sandbox, on the Docker engine available there (round 2, with stan
 Whatever the host, run **one instance**: rate limits and the scan queue are kept in process memory, so
 several instances would each allow the full rate.
 
+## Deploy for free: checklist
+
+1. Pick a host that can run this Docker image as an always-on web service: a container platform with a
+   free tier that builds from a Dockerfile or a Git repository, or a free VM tier running Docker (see the
+   table above). Read the provider's current free-tier terms first. Look for: sleep after inactivity,
+   memory (a few hundred MB per scan), monthly hours and bandwidth, whether a card is required, and
+   whether outbound HTTPS to `github.com` is allowed.
+2. Build from the `Dockerfile`. Set the build-time variables `NEXT_PUBLIC_SITE_URL` (your public URL)
+   and `NEXT_PUBLIC_SHIPCHECK_REPO_URL` (your repository; leave it out to hide the GitHub links).
+3. Set the run-time variables: `SHIPCHECK_PROXY_HOPS` (usually `1` behind the host's proxy), and
+   `SHIPCHECK_AI_HOSTS` or `SHIPCHECK_ALLOW_BYO_KEY=0`. Most hosts set `PORT` themselves.
+4. **Never set `SHIPCHECK_ALLOW_LOCAL`.** On a public server it lets anyone read files on the server.
+   Leave `SHIPCHECK_ENABLE_OLLAMA` unset too.
+5. Point the host's health check at `/api/health` and run one instance only.
+6. After the deploy: `curl https://<your-site>/api/health` should return `{"status":"ok","git":true}`,
+   and a scan of `https://github.com/OWASP/NodeGoat` should finish. Then go through the hardening
+   checklist below.
+
 ## Environment variables
 
 Every variable the code reads, found by searching the source for `SHIPCHECK_` and `process.env`:
@@ -76,7 +112,8 @@ Every variable the code reads, found by searching the source for `SHIPCHECK_` an
 |---|---|---|---|
 | `PORT` | set by most hosts | `3000` | Port the server listens on (`server.js` in the image, `next start` outside it). |
 | `HOSTNAME` | leave as is | `0.0.0.0` in the image | Address the server binds to. |
-| `NEXT_PUBLIC_SITE_URL` | **set** | `http://localhost:3000` | Absolute site URL for Open Graph links. It is public by design (no secret). Must be set at **build** time, since `NEXT_PUBLIC_*` values are compiled into the page. |
+| `NEXT_PUBLIC_SITE_URL` | **set** | `http://localhost:3000` | Absolute site URL for Open Graph links. Public by design (no secret). Build time only: compiled into the pages, so pass it to `next build` (Docker: `--build-arg`). |
+| `NEXT_PUBLIC_SHIPCHECK_REPO_URL` | recommended | unset | Public source repository, shown as the "GitHub" links in the header, footer and landing page. Must be `https://github.com/<owner>/<repo>`; any other value counts as unset. When unset, those links are left out. Build time only, like `NEXT_PUBLIC_SITE_URL`. |
 | `SHIPCHECK_PROXY_HOPS` | **set** | `0` | How many trusted proxies append to `X-Forwarded-For`. Rate limiting keys on the client address. Most container hosts and a single reverse proxy mean `1`. With `0` the left-most address is used, which a client can forge unless your edge replaces the header. Get this right or the per-client limits are meaningless. |
 | `SHIPCHECK_ALLOW_LOCAL` | **never** | unset | `1` lets the web app scan absolute folder paths on the server and also enables a local Ollama model. On a public server it lets anyone read any folder the server can read. Local use only. |
 | `SHIPCHECK_ENABLE_OLLAMA` | normally unset | unset | `1` enables the local-model provider without local folders. Only useful if an Ollama server runs next to Shipcheck and you accept the GPU or CPU cost of strangers' requests. |
