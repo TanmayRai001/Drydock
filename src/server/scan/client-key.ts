@@ -19,12 +19,17 @@ export function clientKey(headers: Headers): string {
   const xff = (headers.get("x-forwarded-for") ?? "")
     .split(",")
     .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, 20);
+    .filter(Boolean);
 
+  // Count from the right on the whole list: the trusted entries are the last ones. (Capping the
+  // list first, as an earlier version did, let a client push the real address out of the window
+  // by sending more than 20 forged entries, and pick its own key.)
   const candidate = hops > 0 ? xff[xff.length - hops] : xff[0];
   const fromXff = candidate ? normalizeIp(candidate) : null;
   if (fromXff) return fromXff;
+  // With trusted proxies configured, a missing or bad entry means the request did not come
+  // through them, so X-Real-IP is as forgeable as anything else the client sent.
+  if (hops > 0) return "unknown";
 
   const real = headers.get("x-real-ip");
   const fromReal = real ? normalizeIp(real.trim()) : null;

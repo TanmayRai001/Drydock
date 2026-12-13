@@ -61,6 +61,9 @@ export interface FixRun {
 }
 
 const DEFAULT_BUDGET_MS = 20_000;
+/** Largest `before` or `after` text of a template patch, in UTF-8 bytes. Same as Fix PR's limit. */
+export const MAX_PATCH_TEXT_BYTES = 20 * 1024;
+const utf8Bytes = (s: string) => Buffer.byteLength(s, "utf8");
 const DEFAULT_PER_FINDING_MS = 3_000;
 
 /** Per-run caches: one parse, one redactor per file, and the project config-secret index on demand. */
@@ -139,6 +142,9 @@ function buildPatch(
   // context lines, and withhold the patch if the changed lines themselves hold the secret.
   if (region && (red(region.before) !== region.before || red(region.after) !== region.after)) region = regionOf(file.content, result.edits, 0);
   if (!region || region.endLine - region.startLine > 200) return { patch: null, generated: false };
+  // A few long lines can make a 200-line region megabytes of JSON (before, after and diff each
+  // carry it). Fix PR refuses patch text over this size, so a larger patch is no use anyway.
+  if (utf8Bytes(region.before) > MAX_PATCH_TEXT_BYTES || utf8Bytes(region.after) > MAX_PATCH_TEXT_BYTES) return { patch: null, generated: false };
   const withheld = red(region.before) !== region.before || red(region.after) !== region.after;
   let verification = verifyPatched(file, region.patched, f, { originalAst: ast, originalFindings: session.originalFindings(file) });
   if (!verification.verified && /did not report this finding again/.test(verification.note ?? "")) {

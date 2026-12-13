@@ -99,6 +99,9 @@ const NON_HTML_TYPE = /content-type['"`]?\s*[,:]\s*['"`](application\/json|text\
 function reflected(at: Node, value: Node | undefined, what: string, fn: FnCtx, fc: FileCtx): void {
   const v = unwrap(value);
   if (!v) return;
+  // An object or array literal is serialised as JSON by Express, Fastify and Koa, whatever
+  // strings it holds (fastify/fastify integration/server.js: `reply.send({ data: \`${id}\` })`).
+  if (v.type === "ObjectExpression" || v.type === "ArrayExpression") return;
   const x = taintFor(v, "xss", fn, fc);
   if (!x) return;
   const built = v.type === "TemplateLiteral" || (v.type === "BinaryExpression" && v.operator === "+");
@@ -197,7 +200,9 @@ function checkPath(n: Node, fn: FnCtx, fc: FileCtx): void {
     if (!isFs) return;
     what = `${fc.text(callee, 40)}()`;
   } else if ((name === "sendFile" || name === "download") && isMember(callee) && resRoot(c, fn)) {
-    if (name === "sendFile" && c.arguments.slice(1).some((a) => !!objProp(a as Node, "root"))) return;
+    // With a `root` option both resolve the path under root and refuse ".." (send's up-path
+    // check); res.download has taken the same option since Express 4.16.
+    if (c.arguments.slice(1).some((a) => !!objProp(a as Node, "root"))) return;
     what = `res.${name}()`;
   } else return;
   if (!arg) return;

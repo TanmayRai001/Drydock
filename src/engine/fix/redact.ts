@@ -5,7 +5,7 @@
  * because context shows whole functions, string literals assigned to secret-looking names.
  */
 import type * as t from "@babel/types";
-import { findSecrets, redactAll, redactQuoted, secretValuesIn } from "../detectors/secrets";
+import { findSecrets, maskEnvLine, redactAll, redactQuoted, secretValuesIn } from "../detectors/secrets";
 import { keyName, stringValue, type Node } from "../detectors/code/ast";
 import type { SourceFile } from "../types";
 import { walk } from "./ast";
@@ -66,7 +66,11 @@ export function makeRedactor(file: SourceFile, ast: t.File | null, extraLiterals
     let out = values.length ? redactAll(text, values) : text;
     if (literals.length) out = redactQuoted(out, literals);
     const own = findSecrets(out, { generic: true, maxGeneric: Number.POSITIVE_INFINITY }).flatMap((m) => [m.value, ...m.related]);
-    return own.length ? redactAll(out, own) : out;
+    if (own.length) out = redactAll(out, own);
+    // Env files: mask every value, as their snippets do. Only names that look sensitive are in
+    // `values`, so SMTP_PASS=... or ADMIN_PIN=... would otherwise reach the context and prompt.
+    if (file.kind === "env") out = out.split("\n").map(maskEnvLine).join("\n");
+    return out;
   }) as Redactor;
   r.values = values;
   r.literals = literals;

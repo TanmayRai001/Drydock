@@ -219,3 +219,76 @@ overall timeout, and caller abort. A real call with a fake key through a product
   example `export.ts-1`); the browser renames the second. Cosmetic.
 - **`ANTHROPIC_CUSTOM_HEADERS`** in the server's environment is still added by the SDK. It is the
   operator's own setting, and it is documented in docs/AI.md.
+
+---
+
+# Round 3
+
+A third independent review of the engine (`src/engine/`), the server modules (`src/server/`) and
+the API routes (`src/app/api/`), looking at them as an attacker who controls the scanned
+repository, the request body, an AI provider's reply or a GitHub response. Every fix has a
+regression test in `tests/review3/`; each test was run against the code before its fix and
+failed (the timing tests time out or exceed their limit, the others fail their assertions), except
+T5, whose size function is new; the clone change was checked by hand on real repositories.
+Timings were measured on the review machine. Severity is judged for a public, hosted deployment.
+
+## Security and correctness findings
+
+| # | Severity | Where | What was wrong | Fix | Test |
+|---|---|---|---|---|---|
+| T1 | High | `src/engine/detectors/secrets.ts` (Twilio auth token pattern) | `twilio\w*?(auth\|token\|secret)\w*…` nests a lazy and a greedy unbounded run over the same characters. One long word such as `twilioauthtwilioauth…` makes it cubic: 8 KB took 0.6 s, 16 KB about 5 s, 64 KB several minutes. A repository needs one such file (in the tree or in any of the last 20 commits) to block the Node event loop for the whole scan, so the API's scan timeout can't fire and every other request stalls. | Both runs bounded to 40 characters. Linear: 512 KB of either shape now takes a few milliseconds, and names such as `MY_TWILIO_AUTH_TOKEN` are still found. | `dos.test.ts` "the Twilio auth token pattern is linear" (3 tests, including detection). |
+| T2 | High | `src/engine/fix/templates/web.ts` (`xss.reflected` template) | To reuse an existing escape helper, the template ran `import[^;]*\bescape\b[^;]*from` (and three other names) over the whole file. Without a semicolon in reach this backtracks cubically: a 22 KB file of `// import escape …` comment lines took 5.7 s, and the per-patch time limit is only checked afterwards. It also matched names inside comments and strings. | The helper is looked up in the module's top-level declarations (imports, `require` destructuring, functions, variables) from the AST that is already parsed. | `dos.test.ts` "fix templates …" (cubic input under 1.5 s; reuses an imported, required or declared helper; ignores a name inside a string). |
+| T3 | High | `src/engine/fix/templates/web.ts` (`xss.dangerous-html` template) | `/^\s*["']use client["']/m` over the whole file is quadratic on blank lines (`\s` matches newlines): 60,000 newlines took 1.7 s, a 290 KB file about 40 s. | Read the `"use client"` directive from the AST. | `dos.test.ts` (290,000 newlines under 3 s; a `"use client"` file still gets `dompurify`, a server file `isomorphic-dompurify`). |
+| T4 | High | `src/engine/detectors/history.ts` | The history hunt redacted each finding against every value in its diff block, and checked every old fingerprint against every current file in memory: quadratic in the number of deleted keys. A commit that adds and then deletes one 170 KB file of 8,000 AWS key ids made a scan take 136 s with the event loop blocked throughout (2,000 keys: 9 s). | At most 25 history findings per file per commit (the code rules' cap), and the in-memory "still present?" check only runs while fingerprints × bytes stays under 2·10^8; past that `git grep -F -f -` (one pass for all patterns) decides. | `dos.test.ts` "the history hunt is not quadratic…" (8,000 keys: under 10 s, event-loop lag under 3 s, 25 findings, no key in the output). Measured after: about 1 s. |
+| T5 | Medium | `src/engine/fetch.ts` | The size watchdog polls the clone folder every 1.5 s, but git objects are compressed: one small blob of zeros, or one blob listed under thousands of paths, expands to gigabytes during checkout, far faster than the poll. A pack of a few MB could fill the server's temp disk (or memory, if `/tmp` is tmpfs) before the clone was stopped. | Clone with `--no-checkout`, read `git ls-tree -r -l -z HEAD`, refuse when pack plus work-tree size exceeds the cap or the tree has more than 200,000 files, then `git checkout`. The watchdog and the clone deadline still cover every step. | `safety.test.ts` "the clone's work tree is sized before checkout" (sums real `ls-tree` output, ignores submodules, an 8 GB tree is caught, unparseable output fails closed). Manual check: NodeGoat, DVNA, Juice Shop, Express, Got, Koa, Fastify and the RealWorld app clone and scan exactly as before. |
+| T6 | Medium | `src/server/scan/client-key.ts` (all three POST APIs) | With `SHIPCHECK_PROXY_HOPS=N`, the key is the N-th address from the right of `X-Forwarded-For`, but the list was cut to its first 20 entries *before* counting from the right. A client that sent 21 or more forged addresses moved the proxy-appended one out of the window and chose its own key, bypassing the per-client limits of `/api/scan`, `/api/fix` and `/api/fix-pr` (only the global caps remained). Also, with proxies configured, a request that did not come through them fell back to a client-supplied `X-Real-IP`. | Count from the right on the whole list (the header size is already bounded by the HTTP server). With hops configured, a missing or invalid entry gives the shared `unknown` bucket instead of trusting `X-Real-IP`. | `safety.test.ts` "rate-limit key behind trusted proxies" (30 forged entries with one and two hops; no `X-Real-IP` fallback; hops 0 unchanged). |
+| T7 | Medium | `src/engine/fix/redact.ts` | Captured context (`finding.context.code`) and the fix prompt of a `.env` finding redacted only values whose *names* look sensitive. The snippet masks every value, but the context showed `SMTP_PASS=…`, `MAIL_PASS=…` or `ADMIN_PIN=…` in full, and that text goes to the browser, the Markdown export and any AI provider. Breaks D7. | For env files the redactor masks every assignment value, the same way their snippets do. | `safety.test.ts` ".env values never reach context or the fix prompt". |
+| T8 | Low | `src/engine/fix/index.ts` | A template patch's region is capped at 200 lines but not in bytes. With a few long lines a single 300 KB file produced about 1 MB of JSON per patch (`before`, `after` and `diff` each carry the region), so a hostile repository could inflate a streamed result to hundreds of MB. Such patches could not be opened as a pull request anyway (Fix PR refuses patch text over 20 KB). | No template patch whose `before` or `after` is over 20 KB (`MAX_PATCH_TEXT_BYTES`, asserted equal to Fix PR's limit). The finding keeps its context and fix prompt. | `dos.test.ts` "patch size is bounded". |
+| T9 | Low | `src/engine/detectors/history.ts` | Git's C-quoted paths (`"conf\nprod.env"`) were unquoted only for `\"`, `\\` and `\t`, in two passes (so `\\t` became a tab). A tracked `.env` whose name has a newline was then not found in `git ls-files` and was reported a second time as "deleted but still in history". | One-pass unquoting of every C escape, octal bytes as UTF-8. | `safety.test.ts` "history paths with C-quoted names". |
+| T10 | Low (precision) | `src/engine/detectors/code/rules/web.ts` | `path.traversal` flagged `res.download(req.params.file, { root })`, the safe idiom from Express's own `examples/downloads` (with `root`, Express resolves under it and refuses `..`). Only `sendFile` was exempt. | The `root` exemption applies to both. | `precision.test.ts`. |
+| T11 | Low (precision) | `src/engine/detectors/code/rules/web.ts` | `xss.reflected` flagged object and array literals with a tainted field, e.g. `reply.send({ data: \`${id}\` })` in Fastify's integration server (three findings in app code). Express, Fastify and Koa send these as JSON. | Object and array literals are not HTML sinks. | `precision.test.ts`. |
+
+## False-positive hunt on real repositories
+
+Scanned with `npm run scan` after the fixes: OWASP NodeGoat (score 4 F, 9 findings, 5 patches),
+DVNA (27 F, 6 findings, 5 patches) and Juice Shop (0 F, 66 findings, 28 patches) give exactly the
+same findings as before, so the numbers in docs/BENCHMARK.md are unchanged (none of its repositories
+uses `res.download` with `root` or sends object literals with `send`). On clean projects: Koa has
+no findings; Express has only test and example code (not scored, now one finding fewer after T10);
+Got has three findings, all in test code; the RealWorld example's two findings are true positives;
+Fastify's three app-code findings were the T11 false positives.
+
+## Checked and found fine
+
+- **Clone and walk.** Symlinks become plain files (`core.symlinks=false`) and are skipped again by
+  `lstat`; git refuses `.git` paths in trees; FIFOs and devices are skipped by `isFile()` (git can't
+  create them in a checkout); hooks, filters (no config can define a driver: global and system
+  config are off), LFS smudge and submodules are disabled; file names with newlines or control
+  characters are carried as data (`-z` everywhere). The clone and every later git call run under one
+  deadline and are killed as a process group on abort; the temp folder is removed on every path.
+- **Detector fuzzing.** Every code rule's trigger combined with nine padding shapes (290,000 blank
+  lines, 14,000 imports, long comments, nested braces, quote chains, repeated directives…) on both
+  sides: analysis plus patching stayed under 0.7 s per file. 400 repeated-token inputs of 200 KB
+  built from the secret patterns' own fragments: worst 0.24 s.
+- **SSRF.** Round 2's guard still holds; nothing in the provider path changed. **Keys and tokens**
+  are not in any error, log line or response path read in this round.
+- **Fix PR.** A patch can only touch a file where the server's own re-check finds the claimed rule
+  inside the patched lines at the base commit; `before`/`after` are capped at 20 KB; paths are
+  validated and GitHub's host is pinned.
+- **Score and ids.** Per-rule caps, test-code exclusion and pick-top ordering behave as documented;
+  ids are hashes of rule, file, line and position, and duplicates are dropped before scoring.
+
+## Not fixed, and why
+
+- **Fastify `reply.send(string)` is plain text, not HTML**, so `xss.reflected` over-reports in Fastify
+  apps (eight findings in Fastify's own tests, which are not scored). Telling Fastify from Express
+  needs framework detection (`fastify()` instances, or the `reply` parameter of a Fastify route);
+  the test case and the reasoning are noted here for the next rules pass.
+- **`/api/ai-status` returns the operator's Ollama URL** when Ollama is enabled. It is the operator's
+  own setting, shown so the UI can say where the model runs; on a public deployment Ollama should be
+  off (docs/DEPLOY.md).
+- **A FIFO swapped in between `lstat` and `open`** (local mode only: a clone can't contain one) would
+  block that read. Opening with `O_NONBLOCK` would close it; it isn't reachable from the hosted API.
+- **The OpenAI-compatible provider can POST to any public HTTPS host** the user names, with the user's
+  key. That is the feature; operators can restrict it with `SHIPCHECK_AI_HOSTS`, and requests are
+  rate limited.

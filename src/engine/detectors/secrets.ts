@@ -211,7 +211,9 @@ const PROVIDER_RULES: ProviderRule[] = [
   {
     provider: "twilio-auth-token",
     label: "Twilio auth token",
-    re: /twilio\w*?(?:auth|token|secret)\w*["']?\s*[:=]\s*["'`]?([a-f0-9]{32})(?![A-Za-z0-9])/gi,
+    // Bounded name parts: the old `\w*?(auth|token|secret)\w*` backtracked cubically over one
+    // long word ("twilioauthtwilioauth...": 8 KB took 0.6 s, 64 KB several minutes).
+    re: /twilio\w{0,40}?(?:auth|token|secret)\w{0,40}["']?\s*[:=]\s*["'`]?([a-f0-9]{32})(?![A-Za-z0-9])/gi,
     severity: "critical",
   },
   { provider: "mailgun", label: "Mailgun API key", re: /\b(key-[0-9a-f]{32})\b/g, severity: "high", prefix: /^key-/ },

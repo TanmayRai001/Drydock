@@ -47,6 +47,10 @@ interface Block {
 }
 
 const MARK = "\u0001";
+/** History findings kept per file per commit (the code rules use the same cap). */
+const MAX_PER_BLOCK = 25;
+/** Fingerprints x bytes of current files that may be checked in memory before git grep. */
+const IN_MEMORY_CHECK_BUDGET = 200_000_000;
 
 /** Pathspecs that keep dependency, build and lock files out of the log. */
 function excludePathspecs(): string[] {
@@ -57,13 +61,37 @@ function excludePathspecs(): string[] {
   return out;
 }
 
+const C_ESCAPES: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
+
+/**
+ * Undoes git's C-style path quoting (`"a\tb\n\303\251"`): one pass, so an escaped backslash
+ * followed by "t" stays a backslash and a "t", and octal escapes are UTF-8 bytes.
+ */
+export function unquoteGitPath(quoted: string): string {
+  const bytes: number[] = [];
+  for (let i = 0; i < quoted.length; i++) {
+    const c = quoted[i];
+    if (c !== "\\" || i + 1 >= quoted.length) {
+      const cp = quoted.codePointAt(i) as number;
+      if (cp > 0xffff) i++;
+      bytes.push(...Buffer.from(String.fromCodePoint(cp), "utf8"));
+      continue;
+    }
+    const next = quoted[++i];
+    const oct = /^[0-3][0-7]{2}/.exec(quoted.slice(i, i + 3));
+    if (oct) {
+      bytes.push(Number.parseInt(oct[0], 8));
+      i += 2;
+    } else bytes.push(C_ESCAPES[next] ?? next.charCodeAt(0));
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
+
 /** Strips git's `b/` prefix and C-style quoting from a `+++` header path. */
 function headerPath(raw: string): string | null {
   let p = raw.trim();
   if (p === "/dev/null") return null;
-  if (p.startsWith('"') && p.endsWith('"')) {
-    p = p.slice(1, -1).replace(/\\(["\\])/g, "$1").replace(/\\t/g, "\t");
-  }
+  if (p.length >= 2 && p.startsWith('"') && p.endsWith('"')) p = unquoteGitPath(p.slice(1, -1));
   return p.startsWith("b/") ? p.slice(2) : p;
 }
 
@@ -117,7 +145,12 @@ export function parseLog(out: string): { commits: CommitInfo[]; blocks: Block[] 
 /** Which fingerprints still occur somewhere in the current tree. */
 async function stillPresent(ctx: ScanContext, fingerprints: string[], signal?: AbortSignal): Promise<{ present: Set<string>; ok: boolean }> {
   const present = new Set<string>();
-  for (const fp of fingerprints) if (ctx.files.some((f) => f.content.includes(fp))) present.add(fp);
+  // A quick in-memory check first, unless it would be fingerprints x bytes of work (thousands of
+  // old keys against a large tree took minutes); git grep below matches all patterns in one pass.
+  const bytes = ctx.files.reduce((n, f) => n + f.content.length, 0);
+  if (fingerprints.length * bytes <= IN_MEMORY_CHECK_BUDGET) {
+    for (const fp of fingerprints) if (ctx.files.some((f) => f.content.includes(fp))) present.add(fp);
+  }
   const rest = fingerprints.filter((fp) => !present.has(fp));
   if (rest.length === 0) return { present, ok: true };
   // Patterns go through stdin so secrets never appear in a process argument list.
@@ -212,8 +245,12 @@ export async function scanHistory(ctx: ScanContext, opts: HistoryOptions = {}): 
     const entries = isEnv ? parseEnv(text) : [];
     const blockValues = [...matches.flatMap((m) => [m.value, ...m.related]), ...entries.map((e) => e.value).filter((v) => v.length >= 6)];
 
+    let kept = 0;
     for (const m of matches) {
       if (isEnv && !isEnvExample(block.file) && m.kind === "generic") continue; // covered by the env-file finding
+      // Same cap as the code rules: past a few dozen, more rows from one file add nothing, and
+      // each one is redacted against every value in the block (quadratic on a file of keys).
+      if (++kept > MAX_PER_BLOCK) break;
       candidates.push({ match: m, block, blockValues });
     }
     if (isEnv && !isEnvExample(block.file)) {

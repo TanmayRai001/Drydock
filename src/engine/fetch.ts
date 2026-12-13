@@ -306,18 +306,39 @@ export async function cloneRepo(url: string, opts: CloneOptions = {}): Promise<C
       });
   }, 1500);
 
-  try {
-    const res = await runGit(
-      ["clone", "--depth", String(depth), "--single-branch", "--no-tags", "--quiet", "--", parsed.cloneUrl, dir],
-      { timeoutMs, signal: ctrl.signal, maxBytes: 1024 * 1024 },
-    ).catch((e: unknown) => {
+  const deadline = Date.now() + timeoutMs;
+  const timeoutError = () =>
+    new ShipcheckError("timeout", `Downloading the repository took longer than ${Math.max(1, Math.round(timeoutMs / 1000))} seconds, so we stopped. Very large repositories are not supported yet.`);
+  const git = (args: string[], cwd?: string, maxOut = 1024 * 1024) =>
+    runGit(args, { cwd, timeoutMs: Math.max(1000, deadline - Date.now()), signal: ctrl.signal, maxBytes: maxOut }).catch((e: unknown) => {
       if (tooBig) throw tooLarge(maxBytes);
       throw e;
     });
-    if (res.timedOut) {
-      throw new ShipcheckError("timeout", `Downloading the repository took longer than ${Math.max(1, Math.round(timeoutMs / 1000))} seconds, so we stopped. Very large repositories are not supported yet.`);
-    }
+
+  try {
+    // Fetch without writing the work tree, so its size can be checked before anything is
+    // written: git objects are compressed, and one small blob of zeros (or one blob listed
+    // under thousands of paths) can expand to gigabytes on checkout, far faster than the
+    // size watchdog polls.
+    const res = await git(["clone", "--no-checkout", "--depth", String(depth), "--single-branch", "--no-tags", "--quiet", "--", parsed.cloneUrl, dir]);
+    if (res.timedOut) throw timeoutError();
     if (res.code !== 0) throw friendlyCloneError(res.stderr);
+
+    const tree = await git(["ls-tree", "-r", "-l", "-z", "--full-tree", "HEAD"], dir, 64 * MB);
+    if (tree.timedOut) throw timeoutError();
+    if (tree.truncated) throw tooLarge(maxBytes);
+    // An empty repository has no HEAD: nothing to check out.
+    if (tree.code === 0) {
+      const packBytes = await dirSize(base, maxBytes);
+      if (packBytes + workTreeBytes(tree.stdout) > maxBytes) throw tooLarge(maxBytes);
+      // Millions of empty files cost nothing in bytes but a long checkout and walk.
+      if (countEntries(tree.stdout) > MAX_TREE_ENTRIES) {
+        throw new ShipcheckError("too-large", `This repository has more than ${MAX_TREE_ENTRIES.toLocaleString("en-US")} files, which is over Shipcheck's limit.`);
+      }
+      const co = await git(["checkout", "--quiet", "--force", "HEAD"], dir);
+      if (co.timedOut) throw timeoutError();
+      if (co.code !== 0) throw new ShipcheckError("clone-failed", "Downloading the repository failed. Check the link and try again.");
+    }
 
     const sizeBytes = await dirSize(base, maxBytes);
     if (sizeBytes > maxBytes) throw tooLarge(maxBytes);
@@ -330,6 +351,30 @@ export async function cloneRepo(url: string, opts: CloneOptions = {}): Promise<C
     clearInterval(watchdog);
     opts.signal?.removeEventListener("abort", onOuterAbort);
   }
+}
+
+/** Most files a clone may check out (the file walk visits at most this many entries too). */
+export const MAX_TREE_ENTRIES = 200_000;
+
+function countEntries(lsTree: string): number {
+  let n = 0;
+  for (let i = lsTree.indexOf("\0"); i !== -1; i = lsTree.indexOf("\0", i + 1)) n++;
+  return n;
+}
+
+/**
+ * Bytes a checkout of `git ls-tree -r -l -z` output would write (blob sizes; submodule entries
+ * have no size). Unparseable entries count as infinitely large, so they fail closed.
+ */
+export function workTreeBytes(lsTree: string): number {
+  let total = 0;
+  for (const entry of lsTree.split("\0")) {
+    if (!entry) continue;
+    const m = /^\d{6} (\w+) [0-9a-f]+ +(\d+|-)\t/.exec(entry);
+    if (!m) return Number.POSITIVE_INFINITY;
+    if (m[1] === "blob") total += Number(m[2]);
+  }
+  return total;
 }
 
 function tooLarge(maxBytes: number): ShipcheckError {

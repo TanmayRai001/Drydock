@@ -42,7 +42,10 @@ export const dangerousHtmlTemplate: Template = (ctx) => {
   if (!value || value.type === "SpreadElement") return null;
   const deps = dependencies(ctx.files, ctx.file.path);
   const already = ["isomorphic-dompurify", "dompurify"].find((m) => ensureBinding(ctx, { module: m, kind: "default", name: "DOMPurify" })?.added === false);
-  const serverSide = !/^\s*["']use client["']/m.test(ctx.content) && (/^(src\/)?(app|pages\/api|server|routes|api)\//.test(ctx.file.path) || /require\(\s*["']express["']\)|from\s+["']express["']/.test(ctx.content));
+  // Read the directive from the AST: the old `/^\s*["']use client["']/m` over the whole file was
+  // quadratic on a file of blank lines (60,000 newlines: 1.7 s; 512 KB: about 2 minutes).
+  const useClient = ctx.ast.program.directives.some((d) => d.value.value === "use client");
+  const serverSide = !useClient && (/^(src\/)?(app|pages\/api|server|routes|api)\//.test(ctx.file.path) || /require\(\s*["']express["']\)|from\s+["']express["']/.test(ctx.content));
   // Frameworks that render components on the server (Next.js renders even "use client"
   // components there first). Plain DOMPurify has no sanitize() without a browser window, so
   // those projects need the isomorphic build.
@@ -77,6 +80,29 @@ function escapeHelper(ctx: TemplateCtx, name: string): string[] {
   ];
 }
 
+/** True when a top-level import, require, function or variable declares `name`. */
+function moduleBinds(ast: t.File, name: string): boolean {
+  const declares = (id: Node | null | undefined): boolean => {
+    if (!id) return false;
+    if (id.type === "Identifier") return id.name === name;
+    if (id.type === "ObjectPattern") return id.properties.some((p) => declares((p.type === "RestElement" ? p.argument : p.value) as Node));
+    if (id.type === "ArrayPattern") return id.elements.some((e) => declares(e as Node | null));
+    if (id.type === "AssignmentPattern") return declares(id.left as Node);
+    if (id.type === "RestElement") return declares(id.argument as Node);
+    return false;
+  };
+  for (const stmt of ast.program.body) {
+    if (stmt.type === "ImportDeclaration") {
+      if (stmt.specifiers.some((s) => s.local.name === name)) return true;
+      continue;
+    }
+    const s = (stmt.type === "ExportNamedDeclaration" || stmt.type === "ExportDefaultDeclaration") && stmt.declaration ? stmt.declaration : stmt;
+    if (s.type === "FunctionDeclaration" && s.id?.name === name) return true;
+    if (s.type === "VariableDeclaration" && s.declarations.some((d) => declares(d.id as Node))) return true;
+  }
+  return false;
+}
+
 export const reflectedTemplate: Template = (ctx) => {
   const loc = locate(ctx, (n) => {
     if (isCall(n)) {
@@ -95,7 +121,10 @@ export const reflectedTemplate: Template = (ctx) => {
     return labels.some((l) => (/^[\w$]+$/.test(l) ? mentions(s, l) : s.includes(l)));
   };
   // Reuse an escape helper the file already has.
-  const existing = ["escapeHtml", "escapeHTML", "htmlEscape", "escape"].find((n) => new RegExp(`function\\s+${n}\\b|(const|let|var)\\s+${n}\\s*=|import[^;]*\\b${n}\\b[^;]*from|\\b${n}\\s*=\\s*require\\(`).test(ctx.content));
+  // Looked up in the module's top-level declarations, not with a regex over the file: the old
+  // `import[^;]*\bescape\b[^;]*from` backtracked cubically (a 22 KB file took 6 s) and also
+  // matched names in comments and strings.
+  const existing = ["escapeHtml", "escapeHTML", "htmlEscape", "escape"].find((n) => moduleBinds(ctx.ast, n));
   const name = existing ?? freshName(ctx.content, "escapeHtml");
   const edits: Edit[] = [];
   const parts = stringParts(value);

@@ -117,3 +117,25 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 - **Chosen:** `scripts/make-demo-repo.ts` writes a small, fictional notes app with one bug per rule family and a key deleted from `.env` but still in history; `scripts/make-examples.ts` scans it and OWASP NodeGoat and stores the results in `src/data/examples/`. The examples are checked before writing (no machine paths, no raw secrets) and `/scan?example=demo` is the primary example.
 - **Rejected:** a live scan on the landing page; screenshots of a real company's repository; hand-written example JSON.
 - **Why:** visitors can see verified patches without waiting for a clone, and every number and diff on the site comes from a real run of the engine. The demo is generated, so it can be rebuilt when the rules change, and a test checks that the landing page's diff still matches the stored patch.
+
+## D20. No regular expression with nested unbounded runs over attacker-sized text
+
+- **Chosen:** a pattern that runs over a whole file (or any text a repository controls) must be linear. Two unbounded runs that can match the same characters (`\w*?…\w*`, `[^;]*…[^;]*`, `^\s*` with the `m` flag) are bounded (`\w{0,40}`), or the question is answered from the syntax tree instead (which helper names a module declares, whether a file starts with `"use client"`).
+- **Rejected:** a timeout around regex calls (JavaScript can't interrupt a running regex: the whole server is frozen until it finishes); a separate worker per scan (more moving parts for a $0 host).
+- **Why:** the round-3 review found three more patterns, one in the secret rules and two in the fix templates, where one crafted file froze the server for seconds to minutes. The syntax tree is already parsed for every patched file, and it is also more correct: a name in a comment is not a helper. Every new pattern now gets a timing test with a pathological input next to its normal tests.
+
+## D21. Check the size of a clone's work tree before writing it
+
+- **Chosen:** clone with `--no-checkout`, add up the blob sizes from `git ls-tree -r -l`, and only then check out (refusing repositories over the size cap or with more than 200,000 files).
+- **Rejected:** relying on the watchdog that measures the folder every 1.5 s; a filesystem quota (not available on most free hosts).
+- **Why:** git stores files compressed and deduplicated, so a few megabytes of download can become gigabytes on disk in less time than the watchdog takes to look. Counting before writing turns "stop it once it's too big" into "never start". The cost is one extra, fast git call per scan.
+
+## D22. Caps that keep work proportional to what is shown
+
+- **Chosen:** at most 25 history findings per file per commit (like the code rules), template patches of at most 20 KB of text (the same limit Fix PR accepts), and a bounded in-memory check before handing the rest to `git grep`.
+- **Why:** each of these grew with the square of something a repository controls (old keys times old keys, keys times files), or produced output nobody could use (a megabyte patch that Fix PR would refuse). Capping at the point where more output stops helping the user keeps the scan's cost tied to the size of the report, not to the size of the attack.
+
+## D23. Behind trusted proxies, only the proxies' own entry identifies the client
+
+- **Chosen:** with `SHIPCHECK_PROXY_HOPS=N`, the rate-limit key is the N-th `X-Forwarded-For` entry from the right of the whole header, and anything else (no entry, an invalid one) shares one `unknown` bucket. `X-Real-IP` is only consulted when no proxies are configured.
+- **Why:** everything to the left of the proxies' entries was written by the client. Trimming the list before counting from the right, as the earlier code did, let a client push the real address out and choose its own key. A key the client can choose is not a rate limit.
