@@ -13,6 +13,10 @@ is read, never run.
 
 ![Example report for the demo app, with verified fixes](docs/screenshots/scan-example-1440.png)
 
+**Demo video (72 s, no sound, captioned):** [docs/demo/shipcheck-demo.mp4](docs/demo/shipcheck-demo.mp4).
+It walks through the landing page, the demo report, a verified patch, a secret found in git history, a
+live scan of OWASP NodeGoat and the benchmark. `scripts/record-demo.cjs` re-records it.
+
 More screenshots: [a verified fix as a diff](docs/screenshots/fix-diff-1440.png) ([phone](docs/screenshots/fix-diff-390.png)),
 [landing page](docs/screenshots/landing-1440.png) ([phone](docs/screenshots/landing-390.png)),
 [example report on a phone](docs/screenshots/scan-example-390.png),
@@ -77,7 +81,13 @@ Requires Node.js 20.9 or later and `git` on the PATH.
 npm install
 npm run dev      # http://localhost:3000
 npm test         # unit and regression tests (node:test via tsx)
+npm run typecheck  # next typegen, then tsc --noEmit
+npm run lint
 ```
+
+CI (`.github/workflows/ci.yml`) runs the typecheck, lint, tests and `npm run build` on every push and
+pull request, runs the end-to-end and accessibility suite against a production server, and builds and
+smoke-tests the Docker image (nothing is pushed).
 
 Production build:
 
@@ -85,6 +95,20 @@ Production build:
 npm run build
 npm start
 ```
+
+End-to-end tests (`tests/e2e/`) drive Chromium through Playwright against a running server: every
+page's security headers, one `h1`, console errors and axe-core (no serious or critical violations,
+report fully expanded included), phone-width overflow, skip link, nav links, reduced motion, the
+example reports (expand a finding, the verified diff, no full secret anywhere in the page), inline
+URL validation and a keyboard-only scan against a mocked `/api/scan`. They build and start nothing,
+and need Playwright with Chromium installed on the machine (it is not a project dependency):
+
+```bash
+npm run build && npx next start -p 3100 &
+E2E_BASE_URL=http://localhost:3100 npm run e2e   # default URL: http://localhost:3000
+```
+
+Use `localhost`, not `127.0.0.1`: the dev server refuses cross-origin requests from another host name.
 
 ## CLI
 
@@ -125,7 +149,8 @@ read the files of any folder the server can read.
 | `SHIPCHECK_AI_HOSTS` | any public host | Comma-separated allow-list of OpenAI-compatible hosts. Recommended on a public deployment. |
 | `SHIPCHECK_AI_TIMEOUT_MS` | `90000` | Per-request timeout for remote AI providers. |
 | `SHIPCHECK_STANDALONE` | unset | Build time only: `1` builds Next.js standalone output (the Dockerfile sets it). |
-| `NEXT_PUBLIC_SITE_URL` | unset | Absolute site URL used for Open Graph metadata. |
+| `NEXT_PUBLIC_SITE_URL` | unset | Absolute site URL used for Open Graph metadata. Build time only (compiled into the pages). |
+| `NEXT_PUBLIC_SHIPCHECK_REPO_URL` | unset | Your public repository, `https://github.com/<owner>/<repo>`, used for the site's GitHub links. Any other value counts as unset, and then the GitHub links are left out. Build time only. |
 
 Details: [docs/AI.md](docs/AI.md) for the AI variables, [docs/DEPLOY.md](docs/DEPLOY.md) for hosting
 (including the Dockerfile). The server holds no API keys, databases or accounts: AI keys and GitHub
@@ -185,6 +210,9 @@ Known misses are listed one by one rather than summarised as a recall number. Fu
   the patch keeps the app's behaviour, and nothing is run. AI patches are checked on the captured code
   region only (Fix PR re-checks the whole file). Review and test every patch before merging.
 
+The full list, with every size and time cap, is on the site at `/limitations`
+(`src/app/limitations/`; its numbers are checked against the code by `tests/limitations/`).
+
 ## Roadmap
 
 Built:
@@ -204,7 +232,7 @@ Next (not built yet):
 
 ```
 src/
-  app/                 Next.js App Router: landing page, /scan, /benchmark and the API routes
+  app/                 Next.js App Router: landing page, /scan, /benchmark, /limitations and the API routes
                        (/api/scan, /api/fix, /api/fix-pr, /api/ai-status, /api/health)
   components/site/     Landing page sections, Nav, Footer, Button
   components/scan/     Scan form, progress, report, Markdown export
@@ -227,10 +255,11 @@ scripts/
   bench-code.ts        Benchmark runner for the code rules
   make-demo-repo.ts    Writes the insecure demo app
   make-examples.ts     Rebuilds the stored example reports
-tests/                 engine/, code/, fix/, fix-ui/, llm/, github/, demo/, review/ and review2/
-                       suites (514 tests, `npm test`)
+  record-demo.cjs      Records the demo video
+tests/                 engine/, code/, fix/, fix-ui/, llm/, github/, demo/, review/, review2/
+                       and more (`npm test`); e2e/ (Playwright, `npm run e2e`)
 docs/                  DECISIONS.md, DESIGN.md, BENCHMARK.md, REVIEW.md, AI.md, FIX-PR.md,
-                       DEPLOY.md, DEMO.md, screenshots/
+                       DEPLOY.md, DEMO.md, screenshots/, demo/ (video)
 ```
 
 ## License
