@@ -11,6 +11,8 @@ It is built for code written quickly, often with an AI assistant, by people who 
 it. Detection is deterministic: the same repository gets the same report every time, and the code
 is read, never run.
 
+**How it works, explained for learners:** [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) walks through every part of the project, end to end.
+
 ![Example report for the demo app, with verified fixes](docs/screenshots/scan-example-1440.png)
 
 **Demo video (72 s, no sound, captioned):** [docs/demo/shipcheck-demo.mp4](docs/demo/shipcheck-demo.mp4).
@@ -258,8 +260,8 @@ scripts/
   record-demo.cjs      Records the demo video
 tests/                 engine/, code/, fix/, fix-ui/, llm/, github/, demo/, review/, review2/
                        and more (`npm test`); e2e/ (Playwright, `npm run e2e`)
-docs/                  DECISIONS.md, DESIGN.md, BENCHMARK.md, REVIEW.md, AI.md, FIX-PR.md,
-                       DEPLOY.md, DEMO.md, screenshots/, demo/ (video)
+docs/                  SCOPE.md, DECISIONS.md, DESIGN.md, BENCHMARK.md, REVIEW.md, AI.md, FIX-PR.md,
+                       DEPLOY.md, DEMO.md, WALKTHROUGH.md, screenshots/, demo/ (video)
 ```
 
 ## License
