@@ -69,9 +69,13 @@ export function LocalHosted() {
             <dt>Open source</dt>
             <dd>
               read every rule{" "}
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-                on GitHub
-              </a>
+              {GITHUB_URL ? (
+                <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+                  on GitHub
+                </a>
+              ) : (
+                "in the source"
+              )}
             </dd>
           </div>
           <div>

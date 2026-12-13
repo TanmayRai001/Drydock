@@ -257,6 +257,15 @@
   color: var(--muted);
 }
 
+.checksNote a {
+  color: var(--ink-2);
+  text-underline-offset: 2px;
+}
+
+.checksNote a:hover {
+  color: var(--ink);
+}
+
 /* ---------- Loading example ---------- */
 
 .loading {
@@ -278,13 +287,9 @@
   padding-top: var(--s-4);
 }
 
+/* Focused by script after a scan, never by Tab: no ring (see globals.css). */
 .h1Small:focus {
   outline: none;
-}
-
-.h1Small:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
 }
 
 .h1Small {
@@ -484,13 +489,9 @@
   line-height: 1.15;
 }
 
+/* Focused by script after a scan, never by Tab: no ring (see globals.css). */
 .errorTitle:focus {
   outline: none;
-}
-
-.errorTitle:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
 }
 
 .errorMsg {

@@ -18,7 +18,7 @@ export default function ScanPage() {
   return (
     <>
       <Nav hideCta />
-      <main id="main" className={styles.main}>
+      <main id="main" tabIndex={-1} className={styles.main}>
         <div className="wrap">
           <Suspense fallback={<ScanFallback />}>
             <ScanRoute />

@@ -1,4 +1,5 @@
 /** Roadmap: what works today (verified marks) and what is next (clearly labelled, not built yet). */
+import Link from "next/link";
 import s from "./Section.module.css";
 import styles from "./Roadmap.module.css";
 
@@ -37,7 +38,10 @@ export function Roadmap() {
           <h2 id="roadmap-title" className={s.h2}>
             What works today, and what comes next
           </h2>
-          <p className={s.lead}>No waitlist and no beta badge. Everything on the left runs now.</p>
+          <p className={s.lead}>
+            No waitlist and no beta badge. Everything on the left runs now, and what it can&apos;t do is on the{" "}
+            <Link href="/limitations">limitations page</Link>.
+          </p>
         </div>
 
         <div className={styles.grid}>

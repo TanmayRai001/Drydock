@@ -89,13 +89,9 @@
   overflow-wrap: anywhere;
 }
 
+/* Focused by script after a scan, never by Tab: no ring (see globals.css). */
 .title:focus {
   outline: none;
-}
-
-.title:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
 }
 
 .stats {

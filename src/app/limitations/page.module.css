@@ -1,0 +1,325 @@
+/* /limitations: a long-form page in the landing's system (wrap, tokens, sharp radius, mono labels).
+   Each block is a 5/7 split: heading and one-line summary on the left, the list on the right. */
+.main {
+  padding-block: var(--s-9) var(--s-9);
+  overflow-x: clip;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.hero {
+  max-width: 60rem;
+  margin-bottom: var(--s-7);
+}
+
+.kicker {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: var(--s-4);
+}
+
+.title {
+  font-size: clamp(2.5rem, 1.6rem + 2.8vw, 3.75rem);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  max-width: 18ch;
+}
+
+.lead {
+  margin-top: var(--s-5);
+  font-size: var(--text-lg);
+  line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+
+/* The short version: five numbered lines in one ruled panel. */
+.short {
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg-raised);
+  margin-bottom: var(--s-7);
+}
+
+.shortTitle {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: var(--s-4) var(--s-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.shortList li {
+  display: grid;
+  grid-template-columns: 3.5ch minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: baseline;
+  padding: var(--s-4) var(--s-5);
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1.45;
+}
+
+.shortList li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.shortList strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.shortNum {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On this page */
+.toc {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--s-5) var(--s-8);
+  padding-block: var(--s-6);
+  border-top: 1px solid var(--line-soft);
+}
+
+.tocTitle {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: var(--s-3);
+}
+
+.tocList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--s-5);
+}
+
+.tocLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.tocLink:hover {
+  color: var(--ink);
+}
+
+/* Blocks */
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--s-5) var(--s-8);
+  padding-block: var(--s-7);
+  border-top: 1px solid var(--line-soft);
+}
+
+.blockHead {
+  align-self: start;
+}
+
+@media (min-width: 961px) {
+  .blockHead {
+    position: sticky;
+    top: calc(var(--nav-h) + var(--s-5));
+  }
+}
+
+.h2 {
+  font-size: var(--text-2xl);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+  max-width: 18ch;
+}
+
+.summary {
+  margin-top: var(--s-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  max-width: 40ch;
+}
+
+.blockBody {
+  min-width: 0;
+}
+
+/* Wide block: heading row on top (same 5/7 split), content across the full width below. */
+.wide .blockHead {
+  position: static;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--s-5) var(--s-8);
+  align-items: end;
+}
+
+.wide .blockHead .summary {
+  margin-top: 0;
+}
+
+.wide .blockBody {
+  grid-column: 1 / -1;
+}
+
+.list {
+  display: grid;
+  gap: var(--s-5);
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  line-height: var(--leading-body);
+  max-width: 68ch;
+}
+
+.list li {
+  position: relative;
+  padding-left: var(--s-5);
+}
+
+/* A short rule instead of a bullet: reads as a spec sheet, not a marketing list. */
+.list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.8em;
+  width: 10px;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.list strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.list code,
+.more code {
+  color: var(--ink);
+  padding: 1px 5px;
+  border-radius: var(--r-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin-top: var(--s-6);
+  color: var(--ink-2);
+}
+
+.more a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
+}
+
+/* Caps table: scrolls inside its own box on narrow screens; the page never scrolls sideways. */
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg-raised);
+}
+
+.tableWrap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.table th,
+.table td {
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.table thead th {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  background: var(--surface);
+}
+
+.table tbody th {
+  font-weight: 500;
+  color: var(--ink);
+  min-width: 16ch;
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.value {
+  font-family: var(--font-mono);
+  color: var(--ink);
+  min-width: 14ch;
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding-top: var(--s-7);
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 960px) {
+  .block,
+  .toc,
+  .wide .blockHead {
+    grid-template-columns: 1fr;
+  }
+  .summary {
+    max-width: 60ch;
+  }
+}
+
+@media (max-width: 560px) {
+  .main {
+    padding-block: var(--s-7) var(--s-8);
+  }
+  .lead,
+  .shortList li {
+    font-size: var(--text-base);
+  }
+  .shortList li {
+    padding-inline: var(--s-4);
+  }
+  .tocList {
+    grid-template-columns: 1fr;
+  }
+}

@@ -35,6 +35,12 @@
   max-width: 46ch;
 }
 
+.lead a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
+}
+
 .lead code,
 .body code {
   color: var(--ink);

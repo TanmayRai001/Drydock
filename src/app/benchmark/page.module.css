@@ -206,6 +206,16 @@
 }
 
 /* Limitations */
+.more {
+  margin-top: var(--s-5);
+}
+
+.more a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
+}
+
 .limits {
   display: grid;
   gap: var(--s-3);

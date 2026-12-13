@@ -389,7 +389,10 @@ function EmptyState({
             <span>Wide-open CORS, weak session settings, server secrets sent to the browser.</span>
           </li>
         </ul>
-        <p className={styles.checksNote}>Code is read, never run. No dependencies are installed.</p>
+        <p className={styles.checksNote}>
+          Code is read, never run. No dependencies are installed.{" "}
+          <Link href="/limitations">What Shipcheck can&apos;t see</Link>
+        </p>
       </aside>
     </div>
   );

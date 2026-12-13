@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SkipLink } from "@/components/site/SkipLink";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -50,9 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         {/* First stop in the tab order. Every page renders <main id="main">. */}
-        <a className="skip-link" href="#main">
-          Skip to content
-        </a>
+        <SkipLink />
         {children}
       </body>
     </html>

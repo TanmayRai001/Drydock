@@ -23,8 +23,9 @@ const COLUMNS = [
     links: [
       { label: "How it works", href: "/#how-it-works" },
       { label: "Benchmark", href: "/benchmark" },
+      { label: "Limitations", href: "/limitations" },
       { label: "Roadmap", href: "/#roadmap" },
-      { label: "Source on GitHub", href: GITHUB_URL, external: true },
+      ...(GITHUB_URL ? [{ label: "Source on GitHub", href: GITHUB_URL, external: true as const }] : []),
     ],
   },
 ];

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Button, Footer, Nav } from "@/components/site";
 import styles from "./page.module.css";
 
@@ -210,6 +211,10 @@ export default function BenchmarkPage() {
                 <li key={l}>{l}</li>
               ))}
             </ul>
+            <p className={`${styles.text} ${styles.more}`}>
+              What the scanner doesn&apos;t see beyond the code rules (file types, git history depth, size and time
+              caps, what a verified patch proves) is on the <Link href="/limitations">limitations page</Link>.
+            </p>
           </section>
 
           <section aria-labelledby="repro-title" className={styles.block}>

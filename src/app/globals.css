@@ -191,6 +191,14 @@ a {
   outline-offset: 2px;
 }
 
+/* Programmatic focus targets (headings and <main> that take focus after a scan finishes, an error
+   or the skip link) are not controls, so they don't get a ring. Chromium can match :focus-visible
+   on them after a keyboard-triggered .focus(), hence plain :focus here. Every interactive element
+   keeps the ring above. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
