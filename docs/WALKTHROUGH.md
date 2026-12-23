@@ -8,7 +8,7 @@ Drydock was built with AI coding agents, directed and reviewed by you. Nothing h
 pretend otherwise. What interviewers care about is whether you understand the system, can defend its
 decisions and know its limits. This guide gets you there, as long as you open the code next to it.
 
-Everything below was checked against the code at commit `b8a4e96`. Paths are relative to the
+Everything below was checked against the code at commit `e065a54`. Paths are relative to the
 repository root. Where a line number is given (`src/engine/score.ts:38`), it points at the start of
 the function named. Decision numbers such as [D7] link to the decision log, [DECISIONS.md](DECISIONS.md).
 
@@ -801,7 +801,7 @@ renders user-supplied HTML.
 | Precision | [BENCHMARK.md](BENCHMARK.md), `scripts/bench-code.ts` | manual | How often the rules are right on real code |
 
 **Unit tests.** `npm test` runs `tsx --test "tests/**/*.test.ts"`: Node's built-in test runner, with
-`tsx` compiling TypeScript on the fly, so there's no Jest or Vitest to configure. At `b8a4e96` it
+`tsx` compiling TypeScript on the fly, so there's no Jest or Vitest to configure. At `e065a54` it
 ran 543 tests in 79 suites (566 tests since [D25]) in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
 `scanRule(rule, code, path)` runs the detector on an inline snippet, and `flowStr(finding)` turns a
 flow into a string like `source:3:req.query.id > pass:4:userId > sink:6:pool.query(…)` that is easy to
