@@ -46,7 +46,7 @@ export function FixPrDialog(props: Props) {
       description={
         <>
           Drydock opens a pull request on <strong className={styles.repo}>{props.repoLabel}</strong> with the re-scanned patches
-          you choose, against its default branch. You need push access to the repository itself (forks aren&apos;t supported).
+          you choose, against its default branch. You need push access to it. For someone else&apos;s repository, fork it on GitHub and scan your fork.
         </>
       }
     >

@@ -57,7 +57,7 @@ const AI_MESSAGES: Record<number, string> = {
 export const PR_MESSAGES: Record<FixPrErrorCode, string> = {
   bad_request: "GitHub couldn't use these patches as sent. Re-scan the repository and try again.",
   unauthorized: "GitHub didn't accept that token. Check that you copied all of it and that it hasn't expired.",
-  forbidden: "That token can't push to this repository. It needs Contents and Pull requests set to read and write for this repository, and you need push access (forks aren't supported).",
+  forbidden: "That token can't push to this repository. It needs Contents and Pull requests set to read and write for this repository, and you need push access.",
   not_found: "GitHub couldn't find the repository with that token. Make sure the token is allowed to access this repository.",
   conflict: "The file changed since the scan — re-scan and try again.",
   rate_limited: "GitHub is rate-limiting requests right now. Wait a few minutes and try again.",
@@ -73,11 +73,12 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-function errorBody(body: unknown): { code?: string; retryAfter?: number } {
+function errorBody(body: unknown): { code?: string; message?: string; retryAfter?: number } {
   if (!body || typeof body !== "object") return {};
   const b = body as Record<string, unknown>;
   const retry = typeof b.retryAfter === "number" && Number.isFinite(b.retryAfter) && b.retryAfter > 0 ? Math.ceil(b.retryAfter) : undefined;
-  return { code: typeof b.code === "string" ? b.code : undefined, retryAfter: retry };
+  const text = typeof b.message === "string" ? b.message.trim() : "";
+  return { code: typeof b.code === "string" ? b.code : undefined, message: text && text.length <= 600 ? text : undefined, retryAfter: retry };
 }
 
 function retryAfterOf(res: Response, fromBody?: number): number | undefined {
@@ -167,7 +168,7 @@ export async function openFixPr(
   const res = await post("/api/fix-pr", input, signal);
   const body = await readJson(res);
   if (!res.ok) {
-    const { code, retryAfter } = errorBody(body);
+    const { code, message: reason, retryAfter } = errorBody(body);
     const known = code && Object.hasOwn(PR_MESSAGES, code) ? (code as FixPrErrorCode) : statusToPrCode(res.status);
     const wait = known === "rate_limited" ? retryAfterOf(res, retryAfter) : undefined;
     const message =
@@ -175,7 +176,8 @@ export async function openFixPr(
         ? "Too many patches or too much code for one pull request. Select fewer patches and try again."
         : wait
           ? PR_MESSAGES.rate_limited.replace(/ Wait a few minutes and try again\.$/, "") + waitText(wait)
-          : PR_MESSAGES[known];
+          : // The server knows which step failed and why (plain text, token removed); the table is the fallback.
+            (reason ?? PR_MESSAGES[known]);
     throw new FixApiError(known, message, res.status, wait);
   }
   const b = (body ?? {}) as Record<string, unknown>;

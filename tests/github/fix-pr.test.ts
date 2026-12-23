@@ -241,7 +241,7 @@ describe("fix-pr: permissions", () => {
     assert.equal(r.status, 403);
     assert.equal(r.json.code, "forbidden");
     assert.match(String(r.json.message), /can't push/);
-    assert.match(String(r.json.message), /does not fork/);
+    assert.match(String(r.json.message), /fork it on GitHub, then scan your fork/);
     assert.deepEqual(gh.seq(), ["GET "]);
   });
 

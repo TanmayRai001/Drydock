@@ -211,7 +211,7 @@ async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps, signal?
   if (info.permissions && info.permissions.push === false) {
     throw new FixPrError(
       "forbidden",
-      "This token can read the repository but can't push to it. Drydock opens pull requests only on repositories you can push to; it does not fork repositories in this version.",
+      `You can't push to ${canonical.owner}/${canonical.repo} with this token. If it belongs to someone else, fork it on GitHub, then scan your fork and select the fork when you create the token.`,
     );
   }
 
