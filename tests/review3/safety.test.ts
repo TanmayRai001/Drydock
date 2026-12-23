@@ -40,14 +40,14 @@ describe("review3: .env values never reach context or the fix prompt", () => {
 });
 
 describe("review3: rate-limit key behind trusted proxies", () => {
-  const saved = process.env.SHIPCHECK_PROXY_HOPS;
+  const saved = process.env.DRYDOCK_PROXY_HOPS;
   afterEach(() => {
-    if (saved === undefined) delete process.env.SHIPCHECK_PROXY_HOPS;
-    else process.env.SHIPCHECK_PROXY_HOPS = saved;
+    if (saved === undefined) delete process.env.DRYDOCK_PROXY_HOPS;
+    else process.env.DRYDOCK_PROXY_HOPS = saved;
   });
 
   it("uses the proxy-appended address even when the client sends more than 20 forged entries", () => {
-    process.env.SHIPCHECK_PROXY_HOPS = "1";
+    process.env.DRYDOCK_PROXY_HOPS = "1";
     const forged = Array.from({ length: 30 }, (_, i) => `10.9.${i}.1`).join(", ");
     const key = clientKey(new Headers({ "x-forwarded-for": `${forged}, 203.0.113.50` }));
     assert.equal(key, "203.0.113.50");
@@ -57,19 +57,19 @@ describe("review3: rate-limit key behind trusted proxies", () => {
   });
 
   it("with two hops, takes the second entry from the right", () => {
-    process.env.SHIPCHECK_PROXY_HOPS = "2";
+    process.env.DRYDOCK_PROXY_HOPS = "2";
     const forged = Array.from({ length: 25 }, (_, i) => `198.51.100.${i}`).join(",");
     assert.equal(clientKey(new Headers({ "x-forwarded-for": `${forged},203.0.113.9,192.0.2.1` })), "203.0.113.9");
   });
 
   it("does not fall back to a client-supplied X-Real-IP when proxies are configured", () => {
-    process.env.SHIPCHECK_PROXY_HOPS = "1";
+    process.env.DRYDOCK_PROXY_HOPS = "1";
     assert.equal(clientKey(new Headers({ "x-real-ip": "203.0.113.77" })), "unknown");
     assert.equal(clientKey(new Headers({ "x-forwarded-for": "not-an-ip", "x-real-ip": "203.0.113.77" })), "unknown");
   });
 
   it("without proxies configured, keeps the documented behaviour", () => {
-    delete process.env.SHIPCHECK_PROXY_HOPS;
+    delete process.env.DRYDOCK_PROXY_HOPS;
     assert.equal(clientKey(new Headers({ "x-forwarded-for": "203.0.113.1, 10.0.0.1" })), "203.0.113.1");
     assert.equal(clientKey(new Headers({ "x-real-ip": "203.0.113.77" })), "203.0.113.77");
   });

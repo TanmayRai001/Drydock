@@ -177,7 +177,7 @@ describe("navigation", () => {
       await page.locator("h1:visible", { hasText: "How often" }).waitFor();
       await page.goBack({ waitUntil: "commit" });
       await page.waitForFunction(() => location.pathname === "/limitations");
-      await page.locator("h1:visible", { hasText: "What Shipcheck can't see" }).waitFor({ timeout: 5000 });
+      await page.locator("h1:visible", { hasText: "What Drydock can't see" }).waitFor({ timeout: 5000 });
     });
   });
 
@@ -204,8 +204,8 @@ describe("navigation", () => {
       await skipLands("How often the code rules are right");
       await page.locator('footer:visible a[href="/limitations"]').click();
       await page.waitForURL(`${BASE}/limitations`, { waitUntil: "commit" });
-      assert.equal(await page.locator("h1:visible").innerText(), "What Shipcheck can't see");
-      await skipLands("What Shipcheck can't see");
+      assert.equal(await page.locator("h1:visible").innerText(), "What Drydock can't see");
+      await skipLands("What Drydock can't see");
       // The skip link adds no history entry, so one Back returns to the benchmark, and the page
       // on screen matches the URL (a native #main entry would leave /limitations showing).
       await page.goBack({ waitUntil: "commit" });

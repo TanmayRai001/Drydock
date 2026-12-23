@@ -1,9 +1,9 @@
 /**
- * Logo: the Shipcheck mark and wordmark.
+ * Logo: the Drydock mark and wordmark.
  *
  * Props
- * - href: when set (e.g. "/"), the logo is a link named "Shipcheck home". Omit for a static logo.
- * - markOnly: render only the square mark (still named "Shipcheck" for screen readers).
+ * - href: when set (e.g. "/"), the logo is a link named "Drydock home". Omit for a static logo.
+ * - markOnly: render only the square mark (still named "Drydock" for screen readers).
  * - className: extra class for placement.
  */
 import Link from "next/link";
@@ -22,13 +22,13 @@ export function Logo({ href, markOnly = false, className }: { href?: string; mar
   const content = (
     <>
       <LogoMark />
-      {markOnly ? <span className="visually-hidden">Shipcheck</span> : <span className={styles.word}>Shipcheck</span>}
+      {markOnly ? <span className="visually-hidden">Drydock</span> : <span className={styles.word}>Drydock</span>}
     </>
   );
   const cls = [styles.logo, className ?? ""].join(" ");
   if (href) {
     return (
-      <Link href={href} className={cls} aria-label="Shipcheck home">
+      <Link href={href} className={cls} aria-label="Drydock home">
         {content}
       </Link>
     );

@@ -47,7 +47,7 @@ export class FixApiError extends Error {
 
 const AI_MESSAGES: Record<number, string> = {
   400: "The AI request wasn't accepted. Check the provider settings (model name and base URL) and try again.",
-  403: "This Shipcheck server doesn't allow that provider or address. Try another provider or the local model.",
+  403: "This Drydock server doesn't allow that provider or address. Try another provider or the local model.",
   429: "Too many AI requests for now. Wait a minute and try again.",
   502: "The AI provider returned an error. Check that the key and model name are right, then try again.",
   504: "The AI provider took too long to answer. Try again, or pick a faster model.",

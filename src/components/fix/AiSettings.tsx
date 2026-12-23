@@ -26,7 +26,7 @@ export function AiSettings() {
       : status.state === "error"
         ? "Couldn't check for a local model."
         : !localEnabled
-          ? "Not set up on this server. Run Shipcheck yourself with Ollama to use one."
+          ? "Not set up on this server. Run Drydock yourself with Ollama to use one."
           : ready?.ollama.models === undefined
             ? "Ollama is enabled but didn't answer. Is it running?"
             : models.length === 0
@@ -66,7 +66,7 @@ export function AiSettings() {
       onClose={closeSettings}
       variant="sheet"
       title="AI explanations (optional)"
-      description="Shipcheck finds issues and verifies patches without AI. An AI can add a plain-English explanation and draft a fix, which Shipcheck re-verifies before showing it."
+      description="Drydock finds issues and verifies patches without AI. An AI can add a plain-English explanation and draft a fix, which Drydock re-verifies before showing it."
       footer={
         <button type="button" className={ui.btnPrimary} onClick={closeSettings}>
           Done
@@ -81,7 +81,7 @@ export function AiSettings() {
         {option(
           "local",
           "Local model",
-          "Runs on your machine, through the Ollama server this Shipcheck is configured to use.",
+          "Runs on your machine, through the Ollama server this Drydock is configured to use.",
           !localEnabled || models.length === 0,
           <>
             {localNote && <p className={styles.note}>{localNote}</p>}
@@ -178,7 +178,7 @@ export function AiSettings() {
       </fieldset>
 
       <p className={styles.fine}>
-        AI output is a draft. Explanations are labelled and shown as plain text; an AI patch is shown only after Shipcheck
+        AI output is a draft. Explanations are labelled and shown as plain text; an AI patch is shown only after Drydock
         re-runs its checks on it and the result is clean.
       </p>
     </Dialog>

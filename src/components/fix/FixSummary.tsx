@@ -37,8 +37,8 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
     const entries = items.map((it) => ({ patch: it.patch, known: knownLines(it.finding) }));
     const left = combinedPatchText(entries).skipped.length;
     return combinedPatchText(entries, [
-      `Shipcheck verified patches for ${repoLabel}${result.commit ? ` at ${result.commit.slice(0, 12)}` : ""}`,
-      "Each patch was re-scanned clean by Shipcheck on its own. Review before committing.",
+      `Drydock verified patches for ${repoLabel}${result.commit ? ` at ${result.commit.slice(0, 12)}` : ""}`,
+      "Each patch was re-scanned clean by Drydock on its own. Review before committing.",
       ...(left ? [`${left} more not included: they change the same lines as a patch in this file.`] : []),
       "Apply from the repository root: git apply " + fileName,
     ]);
@@ -70,7 +70,7 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
         </div>
         <p className={styles.fine} id={noneId}>
           {n
-            ? "Shipcheck applied each patch to a copy of the file and re-ran its checks: it parses, the finding is gone and nothing new appeared." +
+            ? "Drydock applied each patch to a copy of the file and re-ran its checks: it parses, the finding is gone and nothing new appeared." +
               (aiCount ? " AI patches were re-checked on the code region captured with the finding, not the whole file." : "")
             : "No verified patches for these findings. Every finding has a fix prompt you can paste into your AI coding tool."}
         </p>

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Shipcheck: a security check for AI-written JavaScript and TypeScript";
+export const alt = "Drydock: a security check for AI-written JavaScript and TypeScript";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -38,7 +38,7 @@ export default function OpengraphImage() {
               <path d="M5 12.4 9.6 17 19 6.5" stroke="#c8f169" strokeWidth="3" />
             </svg>
           </div>
-          <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>Shipcheck</div>
+          <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>Drydock</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ fontSize: 76, fontWeight: 600, lineHeight: 1.04, letterSpacing: -3, maxWidth: 960 }}>

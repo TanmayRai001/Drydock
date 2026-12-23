@@ -59,7 +59,7 @@ export function recheckFile(path: string, original: string, patched: string, tar
   const skip = skipReason(file);
   if (skip) {
     const why = skip === "not-code" ? "isn't a JavaScript or TypeScript file" : skip === "too-large" ? "is too large" : skip === "minified" ? "looks minified" : "is in a vendor or build folder";
-    return { ok: false, reason: `${name} ${why}, so Shipcheck can't re-check a patch to it.` };
+    return { ok: false, reason: `${name} ${why}, so Drydock can't re-check a patch to it.` };
   }
   for (const t of targets) {
     if (t.ruleId.startsWith("secret.")) return { ok: false, targetId: t.id, reason: `A fix for a secret can't be opened as a code change: rotate the key instead.` };
@@ -67,12 +67,12 @@ export function recheckFile(path: string, original: string, patched: string, tar
 
   const origAst = parseSource(path, original);
   const newAst = parseSource(path, patched);
-  if (!origAst) return { ok: false, reason: `${name} doesn't parse as it is on GitHub, so Shipcheck can't re-check a patch to it.` };
+  if (!origAst) return { ok: false, reason: `${name} doesn't parse as it is on GitHub, so Drydock can't re-check a patch to it.` };
   if (!newAst || parseErrors(newAst) > parseErrors(origAst)) return { ok: false, reason: `The patched ${name} doesn't parse.` };
 
   const before = analyzeFile(file, undefined, new Map(), origAst);
   const after = analyzeFile({ ...file, content: patched }, undefined, new Map(), newAst);
-  if (!before || !after) return { ok: false, reason: `Shipcheck's checks couldn't run on ${name}.` };
+  if (!before || !after) return { ok: false, reason: `Drydock's checks couldn't run on ${name}.` };
 
   // Each target needs its own finding. A region's context can hold a neighbour's finding of the
   // same rule, so findings on changed lines are matched first, then the rest of the region.
@@ -97,12 +97,12 @@ export function recheckFile(path: string, original: string, patched: string, tar
       return {
         ok: false,
         targetId: t.id,
-        reason: `Shipcheck re-checked ${name} as it is on GitHub and does not find the issue this fix is for (${t.ruleId}) in lines ${t.startLine}-${t.endLine}. It may depend on another file, or the code changed. Scan the repository again.`,
+        reason: `Drydock re-checked ${name} as it is on GitHub and does not find the issue this fix is for (${t.ruleId}) in lines ${t.startLine}-${t.endLine}. It may depend on another file, or the code changed. Scan the repository again.`,
       };
     }
     removed.set(key(hit), (removed.get(key(hit)) ?? 0) + 1);
     if (after.some((f) => f.ruleId === t.ruleId && inRanges(f.line, t.newRanges))) {
-      return { ok: false, targetId: t.id, reason: `Shipcheck re-checked the patched ${name}: the issue (${t.ruleId}) is still reported in the patched lines.` };
+      return { ok: false, targetId: t.id, reason: `Drydock re-checked the patched ${name}: the issue (${t.ruleId}) is still reported in the patched lines.` };
     }
   }
 
@@ -114,7 +114,7 @@ export function recheckFile(path: string, original: string, patched: string, tar
       return {
         ok: false,
         reason:
-          (removed.has(k) ? `Shipcheck re-checked the patched ${name}: the issue (${rule}) is still reported.` : `Shipcheck re-checked the patched ${name}: the patches introduce a new finding (${rule}).`),
+          (removed.has(k) ? `Drydock re-checked the patched ${name}: the issue (${rule}) is still reported.` : `Drydock re-checked the patched ${name}: the patches introduce a new finding (${rule}).`),
       };
     }
   }

@@ -107,7 +107,7 @@ export class GitHubClient {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${this.#token}`,
         "X-GitHub-Api-Version": GITHUB_API_VERSION,
-        "User-Agent": "shipcheck",
+        "User-Agent": "drydock",
       };
       if (body !== undefined) headers["Content-Type"] = "application/json";
 

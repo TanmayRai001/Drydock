@@ -45,7 +45,7 @@ export function FixPrDialog(props: Props) {
       title="Open a pull request"
       description={
         <>
-          Shipcheck opens a pull request on <strong className={styles.repo}>{props.repoLabel}</strong> with the verified patches
+          Drydock opens a pull request on <strong className={styles.repo}>{props.repoLabel}</strong> with the verified patches
           you choose, against its default branch. You need push access to the repository itself (forks aren&apos;t supported).
         </>
       }
@@ -110,7 +110,7 @@ function FixPrForm({ result, items, onClose }: Props) {
           commit: result.commit,
           patches: chosen.map((c) => ({ ...c.patch, ruleId: c.finding.ruleId })),
           token: t,
-          title: `Fix ${chosen.length} security ${chosen.length === 1 ? "issue" : "issues"} found by Shipcheck`,
+          title: `Fix ${chosen.length} security ${chosen.length === 1 ? "issue" : "issues"} found by Drydock`,
         },
         ac.signal,
       );

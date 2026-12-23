@@ -69,11 +69,11 @@ export function createFixPrHandler(options: FixPrHandlerOptions = {}) {
     if (prWait) return errorResponse("rate_limited", RATE_MESSAGE, { retryAfter: prWait });
     const globalWait = globalLimiter.take("*");
     if (globalWait) {
-      return errorResponse("rate_limited", "Shipcheck has opened many pull requests in the last hour. Please try again later.", { retryAfter: globalWait });
+      return errorResponse("rate_limited", "Drydock has opened many pull requests in the last hour. Please try again later.", { retryAfter: globalWait });
     }
 
     const release = await slots.acquire(0, request.signal);
-    if (!release) return errorResponse("rate_limited", "Shipcheck is opening other pull requests right now. Please try again in a minute.", { retryAfter: 30 });
+    if (!release) return errorResponse("rate_limited", "Drydock is opening other pull requests right now. Please try again in a minute.", { retryAfter: 30 });
 
     const started = Date.now();
     try {

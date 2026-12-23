@@ -8,7 +8,7 @@ import styles from "./page.module.css";
 export const metadata: Metadata = {
   title: "Limitations",
   description:
-    "What Shipcheck does not see: JavaScript and TypeScript only, taint traced inside one function, the last 20 commits of history, hard caps on size and time, and what a verified patch does and does not prove.",
+    "What Drydock does not see: JavaScript and TypeScript only, taint traced inside one function, the last 20 commits of history, hard caps on size and time, and what a verified patch does and does not prove.",
 };
 
 /*
@@ -144,9 +144,9 @@ export default function LimitationsPage() {
         <div className="wrap">
           <header className={styles.hero}>
             <p className={styles.kicker}>Limitations</p>
-            <h1 className={styles.title}>What Shipcheck can&apos;t see</h1>
+            <h1 className={styles.title}>What Drydock can&apos;t see</h1>
             <p className={styles.lead}>
-              A security tool that hides its blind spots gives you false confidence. This page lists what Shipcheck
+              A security tool that hides its blind spots gives you false confidence. This page lists what Drydock
               doesn&apos;t read, what its rules can&apos;t follow, the hard limits on every scan, and what a
               &ldquo;verified&rdquo; patch does and doesn&apos;t prove. Every number on it comes from the code.
             </p>
@@ -242,7 +242,7 @@ export default function LimitationsPage() {
                 queue messages, and values read back from your own database are not recognised as attacker input.
               </Item>
               <Item lead="Sanitisers are a list of names.">
-                A custom escaping helper Shipcheck doesn&apos;t know leaves the taint in place, which can be a false
+                A custom escaping helper Drydock doesn&apos;t know leaves the taint in place, which can be a false
                 positive.
               </Item>
               <Item lead="Validation is detected loosely.">
@@ -290,7 +290,7 @@ export default function LimitationsPage() {
                 deployment configuration.
               </Item>
               <Item lead="Anything that only shows up at run time.">
-                Shipcheck reads code. It never installs, builds or runs it, and it never contacts your deployed site,
+                Drydock reads code. It never installs, builds or runs it, and it never contacts your deployed site,
                 so it can&apos;t see what a running app actually does.
               </Item>
             </ul>
@@ -315,7 +315,7 @@ export default function LimitationsPage() {
                 finding.
               </Item>
               <Item lead="Secrets are always redacted.">
-                The report shows at most the first four characters, then a mask. Shipcheck never prints a full secret value: not
+                The report shows at most the first four characters, then a mask. Drydock never prints a full secret value: not
                 in the report, the Markdown export, a fix prompt or an AI request, and not in local mode either.
               </Item>
               <Item lead="Detection is pattern-based.">
@@ -323,7 +323,7 @@ export default function LimitationsPage() {
                 assigned to secret-looking names. A short, low-entropy password in a generic variable can be missed,
                 and obvious placeholders are skipped on purpose.
               </Item>
-              <Item lead="Shipcheck can't tell whether a key still works.">
+              <Item lead="Drydock can't tell whether a key still works.">
                 It never calls the provider. Treat every reported key as leaked.
               </Item>
               <Item lead="No patch for a leaked key, ever.">
@@ -369,7 +369,7 @@ export default function LimitationsPage() {
             <ul className={styles.list}>
               <Item lead="“Verified” means three checks on the patched code.">
                 It still parses, the same rule no longer reports the finding, and no other finding appears. These
-                re-run Shipcheck&apos;s own rules. Nothing is type-checked, built, run or tested.
+                re-run Drydock&apos;s own rules. Nothing is type-checked, built, run or tested.
               </Item>
               <Item lead="It does not mean the app still behaves the same.">
                 NodeGoat&apos;s open-redirect patch passes all three checks and also breaks the app&apos;s one intended
@@ -387,7 +387,7 @@ export default function LimitationsPage() {
                 three benchmark apps, 38 of 81 findings got a shown patch (secret findings included, which never do).
               </Item>
               <Item lead="Some patches are withheld.">
-                If the changed line holds a hardcoded secret, the patch isn&apos;t shown, because Shipcheck never prints
+                If the changed line holds a hardcoded secret, the patch isn&apos;t shown, because Drydock never prints
                 the secret and the patch couldn&apos;t match the real file.
               </Item>
               <Item lead="Some patches need a new dependency.">
@@ -463,7 +463,7 @@ export default function LimitationsPage() {
               <Item lead="Local mode reaches private code.">
                 <code>npm run scan -- ./my-app</code> scans any folder on your machine, with the same rules and caps;
                 it also takes <code>--max-files</code> and <code>--depth</code>. Folder scans from the web form need{" "}
-                <code>SHIPCHECK_ALLOW_LOCAL=1</code>, which must never be set on a public server.
+                <code>DRYDOCK_ALLOW_LOCAL=1</code>, which must never be set on a public server.
               </Item>
             </ul>
           </Block>

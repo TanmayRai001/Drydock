@@ -61,7 +61,7 @@ export function ruleText(f: Finding): RuleText {
   return {
     title: f.title,
     blastRadius: "Depending on how this code is reached, an attacker may be able to abuse it. Review the flagged lines below.",
-    why: "This pattern matched one of Shipcheck's security rules. A detailed explanation for this rule isn't available yet.",
+    why: "This pattern matched one of Drydock's security rules. A detailed explanation for this rule isn't available yet.",
     fix: "Review the flagged lines and apply the standard fix for this kind of issue before shipping.",
     family: familyFromId(f.ruleId),
     known: false,
@@ -133,5 +133,5 @@ export function findingAnchor(id: string): string {
 export function reportFileName(result: ScanResult, ext: string): string {
   const base = repoName(result).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "report";
   const sha = shortSha(result.commit);
-  return `shipcheck-${base}${sha ? `-${sha}` : ""}.${ext}`;
+  return `drydock-${base}${sha ? `-${sha}` : ""}.${ext}`;
 }

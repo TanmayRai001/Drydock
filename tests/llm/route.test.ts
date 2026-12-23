@@ -19,7 +19,7 @@ function req(body: unknown, opts: { ip?: string; headers?: Record<string, string
   });
 }
 
-const restoreEnv = withEnv({ SHIPCHECK_ENABLE_OLLAMA: "1", SHIPCHECK_ALLOW_LOCAL: undefined, SHIPCHECK_OLLAMA_URL: "http://127.0.0.1:11434", SHIPCHECK_AI_HOSTS: undefined, SHIPCHECK_ALLOW_BYO_KEY: undefined });
+const restoreEnv = withEnv({ DRYDOCK_ENABLE_OLLAMA: "1", DRYDOCK_ALLOW_LOCAL: undefined, DRYDOCK_OLLAMA_URL: "http://127.0.0.1:11434", DRYDOCK_AI_HOSTS: undefined, DRYDOCK_ALLOW_BYO_KEY: undefined });
 after(restoreEnv);
 
 const realPatchFn = fixDeps.patchFromReplacement;
@@ -53,7 +53,7 @@ describe("POST /api/fix: validation", () => {
     const bad: [unknown, RegExp][] = [
       [{ provider: { provider: "none" } }, /finding/],
       [{ finding: makeFinding(), provider: { provider: "gpt" } }, /provider\.provider/],
-      [{ finding: makeFinding({ ruleId: "made.up" }), provider: { provider: "none" } }, /not a Shipcheck rule/],
+      [{ finding: makeFinding({ ruleId: "made.up" }), provider: { provider: "none" } }, /not a Drydock rule/],
       [{ finding: makeFinding({ severity: "apocalyptic" as never }), provider: { provider: "none" } }, /severity/],
       [{ finding: makeFinding({ id: "../../etc" }), provider: { provider: "none" } }, /finding\.id/],
       [{ finding: makeFinding({ context: { startLine: 5, endLine: 2, code: "x" } }), provider: { provider: "none" } }, /endLine/],
@@ -110,7 +110,7 @@ describe("POST /api/fix: providers", () => {
   });
 
   it("403 when Ollama is disabled on the server", async () => {
-    const restore = withEnv({ SHIPCHECK_ENABLE_OLLAMA: undefined });
+    const restore = withEnv({ DRYDOCK_ENABLE_OLLAMA: undefined });
     try {
       const res = await POST(req({ finding: makeFinding(), provider: { provider: "ollama", model: "coder:7b" } }));
       assert.equal(res.status, 403);
@@ -131,8 +131,8 @@ describe("POST /api/fix: providers", () => {
     }
   });
 
-  it("only hosts in SHIPCHECK_AI_HOSTS when it is set", async () => {
-    const restore = withEnv({ SHIPCHECK_AI_HOSTS: "api.example.com" });
+  it("only hosts in DRYDOCK_AI_HOSTS when it is set", async () => {
+    const restore = withEnv({ DRYDOCK_AI_HOSTS: "api.example.com" });
     try {
       const res = await POST(req({ finding: makeFinding(), provider: { provider: "openai-compatible", model: "m", apiKey: FAKE_KEY, baseUrl: "https://api.other.com/v1" } }));
       assert.equal(res.status, 403);
@@ -192,7 +192,7 @@ describe("GET /api/ai-status", () => {
   const statusReq = () => new Request("http://localhost/api/ai-status", { headers: { "x-forwarded-for": nextIp() } });
 
   it("reports Ollama disabled and BYO key allowed by default", async () => {
-    const restore = withEnv({ SHIPCHECK_ENABLE_OLLAMA: undefined, SHIPCHECK_ALLOW_LOCAL: undefined });
+    const restore = withEnv({ DRYDOCK_ENABLE_OLLAMA: undefined, DRYDOCK_ALLOW_LOCAL: undefined });
     const m = mockGlobalFetch(() => jsonResponse({}));
     try {
       const res = await aiStatus(statusReq());
@@ -216,7 +216,7 @@ describe("GET /api/ai-status", () => {
   });
 
   it("reports BYO key off when the server disables it", async () => {
-    const restore = withEnv({ SHIPCHECK_ALLOW_BYO_KEY: "0", SHIPCHECK_ENABLE_OLLAMA: undefined });
+    const restore = withEnv({ DRYDOCK_ALLOW_BYO_KEY: "0", DRYDOCK_ENABLE_OLLAMA: undefined });
     try {
       assert.equal((await body(await aiStatus(statusReq()))).byoKey, false);
     } finally {

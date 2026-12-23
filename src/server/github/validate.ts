@@ -93,7 +93,7 @@ function validatePatch(raw: unknown, i: number): ValidPatch {
   const v = p.verification;
   if (!v || typeof v !== "object" || Array.isArray(v)) fail(`${where}"verification" must be an object.`);
   const ver = v as Record<string, unknown>;
-  if (ver.verified !== true) fail(`patches[${i}] is not verified. Only patches that passed Shipcheck's re-scan can be opened as a pull request.`);
+  if (ver.verified !== true) fail(`patches[${i}] is not verified. Only patches that passed Drydock's re-scan can be opened as a pull request.`);
   if (typeof ver.parses !== "boolean" || typeof ver.findingGone !== "boolean" || typeof ver.newFindings !== "number" || !Number.isInteger(ver.newFindings)) {
     fail(`${where}"verification" must have boolean "parses" and "findingGone" and a whole-number "newFindings".`);
   }
@@ -147,7 +147,7 @@ function validatePatch(raw: unknown, i: number): ValidPatch {
   });
 
   // Required: the server re-verifies each patch against this rule before opening anything.
-  if (typeof p.ruleId !== "string" || !Object.prototype.hasOwnProperty.call(RULES, p.ruleId)) fail(`${where}"ruleId" must be a known Shipcheck rule.`);
+  if (typeof p.ruleId !== "string" || !Object.prototype.hasOwnProperty.call(RULES, p.ruleId)) fail(`${where}"ruleId" must be a known Drydock rule.`);
   const ruleId = p.ruleId as string;
   if (ruleId.startsWith("secret.")) fail(`patches[${i}] is for a secret. Secrets get no code patch: rotate the key instead.`);
 

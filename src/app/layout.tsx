@@ -22,21 +22,21 @@ export const metadata: Metadata = {
   // Replace with the canonical domain once it is decided.
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
-    default: "Shipcheck: a security check for AI-written code",
-    template: "%s · Shipcheck",
+    default: "Drydock: a security check for AI-written code",
+    template: "%s · Drydock",
   },
   description,
-  applicationName: "Shipcheck",
+  applicationName: "Drydock",
   openGraph: {
     type: "website",
-    siteName: "Shipcheck",
-    title: "Shipcheck: a security check for AI-written code",
+    siteName: "Drydock",
+    title: "Drydock: a security check for AI-written code",
     description,
     url: "/",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Shipcheck: a security check for AI-written code",
+    title: "Drydock: a security check for AI-written code",
     description,
   },
 };

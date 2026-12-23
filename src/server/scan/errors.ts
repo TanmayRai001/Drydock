@@ -5,7 +5,7 @@ export const ERROR_MESSAGES: Record<ScanErrorCode, string> = {
   bad_request: "The request could not be read. Send JSON like {\"target\": \"https://github.com/owner/repo\"}.",
   invalid_url: "That doesn't look like a public GitHub repository URL. Use https://github.com/owner/repo.",
   not_found: "We couldn't find that repository. Check the URL, and make sure the repository is public.",
-  too_large: "This repository is larger than the hosted scanner allows. Try a smaller repository, or run Shipcheck locally.",
+  too_large: "This repository is larger than the hosted scanner allows. Try a smaller repository, or run Drydock locally.",
   timeout: "The scan took longer than two minutes and was stopped. Large repositories can hit this limit; local mode has no limit.",
   rate_limited: "You've started several scans in a short time. Please wait a few minutes before scanning again.",
   busy: "The scanner is busy with other scans right now. Please try again in a minute.",
@@ -20,7 +20,7 @@ export function errorEvent(code: ScanErrorCode, retryAfter?: number, message?: s
   return e;
 }
 
-/** The engine's ShipcheckError codes (src/engine/fetch.ts), mapped onto the API vocabulary. */
+/** The engine's DrydockError codes (src/engine/fetch.ts), mapped onto the API vocabulary. */
 const ENGINE_CODES: Record<string, { code: ScanErrorCode; message?: string }> = {
   "invalid-target": { code: "invalid_url" },
   "local-not-allowed": { code: "invalid_url" },

@@ -22,7 +22,7 @@ export interface AiPolicy {
   /** Anthropic and OpenAI-compatible providers with the user's own key. */
   byoKey: boolean;
   remoteTimeoutMs: number;
-  /** SHIPCHECK_AI_HOSTS, or null when any public host is allowed. */
+  /** DRYDOCK_AI_HOSTS, or null when any public host is allowed. */
   aiHosts: string[] | null;
 }
 
@@ -49,18 +49,18 @@ export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/;
 export const API_KEY = /^[\x21-\x7e]{8,512}$/;
 
 export function readAiPolicy(env: Env = process.env): AiPolicy {
-  const defaultModel = env.SHIPCHECK_OLLAMA_MODEL?.trim();
+  const defaultModel = env.DRYDOCK_OLLAMA_MODEL?.trim();
   return {
     ollama: {
-      enabled: env.SHIPCHECK_ALLOW_LOCAL === "1" || env.SHIPCHECK_ENABLE_OLLAMA === "1",
-      baseUrl: ollamaBaseUrl(env.SHIPCHECK_OLLAMA_URL),
-      timeoutMs: intEnv(env.SHIPCHECK_OLLAMA_TIMEOUT_MS, 90_000, 5_000, 140_000),
-      numCtx: intEnv(env.SHIPCHECK_OLLAMA_NUM_CTX, 8192, 2048, 32768),
+      enabled: env.DRYDOCK_ALLOW_LOCAL === "1" || env.DRYDOCK_ENABLE_OLLAMA === "1",
+      baseUrl: ollamaBaseUrl(env.DRYDOCK_OLLAMA_URL),
+      timeoutMs: intEnv(env.DRYDOCK_OLLAMA_TIMEOUT_MS, 90_000, 5_000, 140_000),
+      numCtx: intEnv(env.DRYDOCK_OLLAMA_NUM_CTX, 8192, 2048, 32768),
       defaultModel: defaultModel && MODEL_NAME.test(defaultModel) ? defaultModel : undefined,
     },
-    byoKey: env.SHIPCHECK_ALLOW_BYO_KEY !== "0",
-    remoteTimeoutMs: intEnv(env.SHIPCHECK_AI_TIMEOUT_MS, 90_000, 5_000, 140_000),
-    aiHosts: parseHostAllowList(env.SHIPCHECK_AI_HOSTS),
+    byoKey: env.DRYDOCK_ALLOW_BYO_KEY !== "0",
+    remoteTimeoutMs: intEnv(env.DRYDOCK_AI_TIMEOUT_MS, 90_000, 5_000, 140_000),
+    aiHosts: parseHostAllowList(env.DRYDOCK_AI_HOSTS),
   };
 }
 
@@ -87,7 +87,7 @@ export function resolveProvider(config: ProviderConfig, policy: AiPolicy): Resol
   switch (config.provider) {
     case "ollama": {
       if (!policy.ollama.enabled) {
-        throw new AiError("provider_not_allowed", "Local models are turned off on this server. Run Shipcheck on your own machine with SHIPCHECK_ENABLE_OLLAMA=1.");
+        throw new AiError("provider_not_allowed", "Local models are turned off on this server. Run Drydock on your own machine with DRYDOCK_ENABLE_OLLAMA=1.");
       }
       // config.baseUrl is deliberately ignored: the address comes from the server's environment.
       const model = config.model?.trim() ? requireModel(config.model, "a local coder model") : policy.ollama.defaultModel;

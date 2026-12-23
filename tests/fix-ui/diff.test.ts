@@ -59,7 +59,7 @@ describe("diff", () => {
     const p4 = { file: "b c.js", startLine: 1, endLine: 2, before: region(1, 2), after: "one\ntwo" };
     assert.ok(overlaps(p1, p3));
     const known = new Map(file.map((t, i) => [i + 1, t] as [number, string]));
-    const { text, included, skipped } = combinedPatchText([p2, p3, p1, p4].map((patch) => ({ patch, known })), ["Shipcheck patches"]);
+    const { text, included, skipped } = combinedPatchText([p2, p3, p1, p4].map((patch) => ({ patch, known })), ["Drydock patches"]);
     assert.deepEqual(skipped, [p3]);
     assert.equal(included.length, 3);
     const out = applyAndRead(text, { "src/a.ts": file.join("\n") + "\n", "b c.js": file.join("\n") + "\n" });

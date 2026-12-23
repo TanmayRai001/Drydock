@@ -1,6 +1,6 @@
 # Decision log
 
-A running record of what was chosen, what was rejected, and why. Read it top to bottom to understand how Shipcheck was built. Each entry answers the interview question "why did you do it that way?"
+A running record of what was chosen, what was rejected, and why. Read it top to bottom to understand how Drydock was built. Each entry answers the interview question "why did you do it that way?"
 
 ---
 
@@ -90,7 +90,7 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 
 ## D15. Patches are shown only when verified, and "verified" has one fixed meaning
 
-- **Chosen:** a fix template or AI draft becomes a patch only if Shipcheck applies it to a copy of the code and its own rules then agree on three things: the patched code parses, the rule that reported the finding no longer fires in the replaced lines, and no rule reports anything new. Anything else is dropped, and the finding keeps its fix prompt. The check is static: nothing from the repository is installed or run.
+- **Chosen:** a fix template or AI draft becomes a patch only if Drydock applies it to a copy of the code and its own rules then agree on three things: the patched code parses, the rule that reported the finding no longer fires in the replaced lines, and no rule reports anything new. Anything else is dropped, and the finding keeps its fix prompt. The check is static: nothing from the repository is installed or run.
 - **Rejected:** showing unverified suggestions with a warning label; calling a patch "safe" or "tested"; running the project's tests in a sandbox.
 - **Why:** a wrong patch from a security tool does more harm than no patch, because people trust it. A fixed, narrow meaning is something we can prove every time and explain in one tooltip. Running repository code would break D6. The cost is honesty about scope: "verified" doesn't prove behaviour is kept, and for AI patches from `/api/fix` the check covers only the code region captured with the finding (the server doesn't have the rest of the file). The UI and docs/AI.md say so, and Fix PR re-checks the whole file (D18).
 
@@ -108,7 +108,7 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 
 ## D18. Fix PR: a per-request token, one commit, branch last, re-checked on the server
 
-- **Chosen:** the user pastes a fine-grained token for one request; it's never stored or logged. Shipcheck reads the default branch, applies the patches (by line, or by an exact unique match if code moved), **re-runs its rules on every patched file at the base commit**, writes one blob per file, one tree and one commit, and only then creates the branch and opens the pull request. Any mismatch or failed re-check is a 409 and nothing is written.
+- **Chosen:** the user pastes a fine-grained token for one request; it's never stored or logged. Drydock reads the default branch, applies the patches (by line, or by an exact unique match if code moved), **re-runs its rules on every patched file at the base commit**, writes one blob per file, one tree and one commit, and only then creates the branch and opens the pull request. Any mismatch or failed re-check is a 409 and nothing is written.
 - **Rejected:** forking; an OAuth app or GitHub App (needs a server secret and hosting); creating the branch first and pushing commits to it; trusting the browser's `verified` flags.
 - **Why:** a token in one request keeps the server stateless and free. Creating the branch last means there is never a half-finished branch, and cleanup is needed only if opening the PR fails. The request comes from a browser, so its "verified" flag proves nothing: the round-2 review found a client could send any code marked as verified and get a PR whose body said it was. The server re-check makes the PR text true, and covers AI patches that were checked on a region only. A GitHub App is on the roadmap for when hosting allows it.
 
@@ -137,7 +137,7 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 
 ## D23. Behind trusted proxies, only the proxies' own entry identifies the client
 
-- **Chosen:** with `SHIPCHECK_PROXY_HOPS=N`, the rate-limit key is the N-th `X-Forwarded-For` entry from the right of the whole header, and anything else (no entry, an invalid one) shares one `unknown` bucket. `X-Real-IP` is only consulted when no proxies are configured.
+- **Chosen:** with `DRYDOCK_PROXY_HOPS=N`, the rate-limit key is the N-th `X-Forwarded-For` entry from the right of the whole header, and anything else (no entry, an invalid one) shares one `unknown` bucket. `X-Real-IP` is only consulted when no proxies are configured.
 - **Why:** everything to the left of the proxies' entries was written by the client. Trimming the list before counting from the right, as the earlier code did, let a client push the real address out and choose its own key. A key the client can choose is not a rate limit.
 
 ## D24. Two patches conflict only when they change the same lines

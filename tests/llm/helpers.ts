@@ -1,6 +1,6 @@
 import type { Finding, Patch } from "../../src/engine/types";
 
-export const FAKE_KEY = ["sk", "test", "SHIPCHECKFAKEKEY0123456789abcdefXYZ"].join("-"); // assembled: not a real key
+export const FAKE_KEY = ["sk", "test", "DRYDOCKFAKEKEY0123456789abcdefXYZ"].join("-"); // assembled: not a real key
 
 export function makeFinding(overrides: Partial<Finding> = {}): Finding {
   const code = [

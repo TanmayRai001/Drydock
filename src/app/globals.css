@@ -1,5 +1,5 @@
 /*
-  Shipcheck design tokens — the shared contract.
+  Drydock design tokens — the shared contract.
   Values may be tuned; variable NAMES are a contract between the landing page and the app UI.
   Dark only. No violet anywhere. Radius scale is sharp (developer tool).
   New tokens may be added below existing ones; never rename or remove one.

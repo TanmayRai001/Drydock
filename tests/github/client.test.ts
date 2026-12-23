@@ -46,7 +46,7 @@ describe("github client: the token only goes to api.github.com", () => {
     assert.equal(h.get("authorization"), `Bearer ${TOKEN}`);
     assert.equal(h.get("accept"), "application/vnd.github+json");
     assert.equal(h.get("x-github-api-version"), "2022-11-28");
-    assert.equal(h.get("user-agent"), "shipcheck");
+    assert.equal(h.get("user-agent"), "drydock");
   });
 
   it("does not follow a redirect to another host", async () => {

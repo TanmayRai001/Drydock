@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { RULES } from "../../src/engine/rules/catalog";
-import { scanDirectory, scanTarget, ShipcheckError } from "../../src/engine/scan";
+import { scanDirectory, scanTarget, DrydockError } from "../../src/engine/scan";
 import type { ScanStage } from "../../src/engine/types";
 import { make, tempTree } from "./helpers";
 
@@ -39,7 +39,7 @@ describe("scanDirectory", () => {
     try {
       const ctrl = new AbortController();
       ctrl.abort();
-      await assert.rejects(scanDirectory(t.dir, { signal: ctrl.signal }), (e: unknown) => e instanceof ShipcheckError && e.code === "aborted");
+      await assert.rejects(scanDirectory(t.dir, { signal: ctrl.signal }), (e: unknown) => e instanceof DrydockError && e.code === "aborted");
     } finally {
       t.cleanup();
     }
@@ -47,14 +47,14 @@ describe("scanDirectory", () => {
 });
 
 describe("scanTarget", () => {
-  it("rejects invalid targets with a ShipcheckError", async () => {
-    await assert.rejects(scanTarget("https://github.com.evil.com/a/b"), (e: unknown) => e instanceof ShipcheckError && e.code === "invalid-target");
+  it("rejects invalid targets with a DrydockError", async () => {
+    await assert.rejects(scanTarget("https://github.com.evil.com/a/b"), (e: unknown) => e instanceof DrydockError && e.code === "invalid-target");
   });
 
   it("scans a local folder only in local mode", async () => {
     const t = tempTree({ "a.ts": "x\n" });
     try {
-      await assert.rejects(scanTarget(t.dir, { clone: { allowLocal: false } }), (e: unknown) => e instanceof ShipcheckError && e.code === "local-not-allowed");
+      await assert.rejects(scanTarget(t.dir, { clone: { allowLocal: false } }), (e: unknown) => e instanceof DrydockError && e.code === "local-not-allowed");
       const r = await scanTarget(t.dir, { clone: { allowLocal: true } });
       assert.equal(r.score, 100);
     } finally {

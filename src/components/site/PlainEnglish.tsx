@@ -1,4 +1,4 @@
-/** Plain English vs. jargon: the same SQL injection, as a typical scanner prints it and as Shipcheck explains it. */
+/** Plain English vs. jargon: the same SQL injection, as a typical scanner prints it and as Drydock explains it. */
 import s from "./Section.module.css";
 import styles from "./PlainEnglish.module.css";
 
@@ -43,7 +43,7 @@ export function PlainEnglish() {
           <article className={`${styles.pane} ${styles.plain}`} aria-labelledby="plain-label">
             <h3 id="plain-label" className={styles.paneLabel}>
               <span className={styles.verified} aria-hidden="true" />
-              Shipcheck
+              Drydock
             </h3>
             <div className={styles.findingHead}>
               <span className={styles.chip}>High</span>

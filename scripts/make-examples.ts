@@ -134,7 +134,7 @@ function write(outDir: string, name: string, result: ScanResult, secrets: string
 }
 
 export async function buildDemoExample(): Promise<{ result: ScanResult; secrets: string[]; paths: string[] }> {
-  const parent = mkdtempSync(path.join(tmpdir(), "shipcheck-demo-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "drydock-demo-"));
   try {
     const repo = makeDemoRepo(path.join(parent, "notes-api"));
     const result = await scanWithFixes(repo.dir, DEMO_LABEL);

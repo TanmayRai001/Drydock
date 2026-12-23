@@ -54,7 +54,7 @@ export function VerifiedFix() {
             No patch without a clean <span className={styles.nowrap}>re-scan</span>
           </h2>
           <p className={s.lead}>
-            Where a rule has a fix template, Shipcheck writes the change and runs the rules again on the patched
+            Where a rule has a fix template, Drydock writes the change and runs the rules again on the patched
             file. You see the diff only if the finding is gone and nothing new appeared. Otherwise you get the written
             fix and a prompt for your AI coding tool.
           </p>

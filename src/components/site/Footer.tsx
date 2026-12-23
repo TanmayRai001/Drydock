@@ -64,7 +64,7 @@ export function Footer() {
       </div>
       <div className="wrap">
         <div className={styles.base}>
-          <p>Shipcheck reads code. It never installs, builds or runs it.</p>
+          <p>Drydock reads code. It never installs, builds or runs it.</p>
           <p className="mono">JS · TS · v1</p>
         </div>
       </div>

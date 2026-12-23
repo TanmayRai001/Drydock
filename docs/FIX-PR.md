@@ -1,7 +1,7 @@
 # Fix PR
 
-Fix PR opens a real pull request that contains Shipcheck's verified patches. It works on a
-repository you can push to, using a GitHub token you paste in for that one request. Shipcheck has
+Fix PR opens a real pull request that contains Drydock's verified patches. It works on a
+repository you can push to, using a GitHub token you paste in for that one request. Drydock has
 no GitHub app, no OAuth client and no server-side secrets, so the feature costs $0 to run.
 
 - API: `POST /api/fix-pr` (`src/app/api/fix-pr/route.ts`)
@@ -24,9 +24,9 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
    parser as scans (`src/engine/github-url.ts`).
 2. **Read the repository** (`GET /repos/{owner}/{repo}`) to get the default branch, the push
    permission and the archived flag. If you cannot push, or the repository is archived, the request
-   stops with `403`. Shipcheck does not fork in v1.
+   stops with `403`. Drydock does not fork in v1.
 3. **Resolve the base**: the head commit of the default branch and its tree. If the request names
-   the scanned `commit` and the branch has moved on since then, Shipcheck still continues. The
+   the scanned `commit` and the branch has moved on since then, Drydock still continues. The
    content check in the next step decides whether the patches still apply.
 4. **Read and patch every touched file.** The base tree supplies each file's mode, type and size.
    Symlinks, submodules and files over 1 MB are refused. The contents API at the base commit
@@ -42,21 +42,21 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
    ending. A UTF-8 byte-order mark is kept.
 4b. **Re-check every patched file on the server** (`src/engine/fix/recheck.ts`). The client's
    verification can't be trusted: the request comes from a browser, and AI patches were checked on a
-   code region only. So Shipcheck runs its own rules on the whole file before and after patching,
+   code region only. So Drydock runs its own rules on the whole file before and after patching,
    statically (nothing from the repository is run). For each patch: the original file must report
    the claimed rule inside the patch's lines, the patched file must still parse, that rule must no
    longer fire in the changed lines, and no rule may report more issues in the file than before
-   (minus the ones fixed). Files Shipcheck doesn't analyse (not JavaScript or TypeScript, minified,
+   (minus the ones fixed). Files Drydock doesn't analyse (not JavaScript or TypeScript, minified,
    vendored, too large) are refused. Any failure is `409 conflict` and **nothing is created**. The
    re-check has a 20 second budget for the whole request. It looks at one file at a time, so an
    issue that spans files (a value tainted in one file and used in another) is outside what it can
    prove.
 5. **Write one commit** with the Git Data API: one blob per file, then one tree on top of the base
    tree, then one commit. The commit message lists every fix.
-6. **Create the branch** `shipcheck/fix-<shortsha>-<UTC timestamp>` (`POST /git/refs`), pointing
-   at that commit. If the name is already taken, Shipcheck retries once with a short random suffix.
+6. **Create the branch** `drydock/fix-<shortsha>-<UTC timestamp>` (`POST /git/refs`), pointing
+   at that commit. If the name is already taken, Drydock retries once with a short random suffix.
 7. **Open the pull request** against the default branch. The default title is "Fix N security
-   issues found by Shipcheck". If opening it fails, the branch is deleted (best effort) and the
+   issues found by Drydock". If opening it fails, the branch is deleted (best effort) and the
    original error is reported.
 
 Response: `200 { url, branch, number }`, or `{ code, message }` with:
@@ -99,7 +99,7 @@ For each patch the description shows:
 - a note when the code had moved;
 - a "Still to do" checklist of follow-ups.
 
-Patches for leaked secrets are refused (see step 1): Shipcheck never patches them, because removing a
+Patches for leaked secrets are refused (see step 1): Drydock never patches them, because removing a
 key from code does not un-leak it, and the scan result tells you to rotate it instead. A callout says that re-scan verification is not a test suite and that every change
 should be reviewed and tested before merging.
 
@@ -122,7 +122,7 @@ Use a **fine-grained personal access token** limited to the one repository.
 1. On GitHub, open your profile picture menu, then **Settings**.
 2. In the left sidebar, choose **Developer settings**, then **Personal access tokens**, then
    **Fine-grained tokens**, then **Generate new token**.
-3. Give it a name (for example "Shipcheck fix PR") and a short **expiration**, such as 7 days.
+3. Give it a name (for example "Drydock fix PR") and a short **expiration**, such as 7 days.
 4. Under **Resource owner**, choose the account or organization that owns the repository.
 5. Under **Repository access**, choose **Only select repositories** and pick the one repository.
 6. Under **Repository permissions**, set:
@@ -131,7 +131,7 @@ Use a **fine-grained personal access token** limited to the one repository.
    - **Metadata: Read-only**, which GitHub adds automatically.
 
    Nothing else is needed.
-7. Generate the token, copy it, and paste it into Shipcheck. You can revoke it as soon as the pull
+7. Generate the token, copy it, and paste it into Drydock. You can revoke it as soon as the pull
    request is open: Settings, then Developer settings, then Personal access tokens, then
    Fine-grained tokens.
 
@@ -142,7 +142,7 @@ Notes:
 - A classic token with the `repo` scope also works, but it can reach every repository you can.
   Prefer the fine-grained token.
 - GitHub refuses changes to files under `.github/workflows/` unless the token also has
-  **Workflows: Read and write**. Shipcheck's rules do not patch workflow files.
+  **Workflows: Read and write**. Drydock's rules do not patch workflow files.
 
 ## Token safety
 

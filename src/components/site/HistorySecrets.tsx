@@ -79,7 +79,7 @@ export function HistorySecrets() {
           </h2>
           <p className={s.lead}>
             Git keeps every version of every file. If an assistant pasted a live key into <code>.env</code> and you
-            removed it later, anyone with a clone can still read it. Shipcheck reads your last 20 commits for secrets
+            removed it later, anyone with a clone can still read it. Drydock reads your last 20 commits for secrets
             that are gone from HEAD but still in history, and tells you how to rotate them.
           </p>
         </div>

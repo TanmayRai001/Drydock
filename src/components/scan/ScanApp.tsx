@@ -187,7 +187,7 @@ export function ScanApp({ initialRepo, initialExample }: Props) {
     e.preventDefault();
     const raw = input.trim();
     const url = normalizeGitHubUrl(raw);
-    // Absolute folder paths are for local mode (SHIPCHECK_ALLOW_LOCAL=1); the server decides whether
+    // Absolute folder paths are for local mode (DRYDOCK_ALLOW_LOCAL=1); the server decides whether
     // they are allowed. They are scanned in place, never put in the address bar, so a link can't start one.
     if (!url && raw.startsWith("/")) {
       setInputError(null);
@@ -293,7 +293,7 @@ function EmptyState({
         <p className={styles.eyebrow}>Security pre-flight</p>
         <h1 className={styles.h1}>Check a repo before you ship it</h1>
         <p className={styles.lede}>
-          Paste a public GitHub repository. Shipcheck reads its JavaScript and TypeScript, looks for leaked keys, injection,
+          Paste a public GitHub repository. Drydock reads its JavaScript and TypeScript, looks for leaked keys, injection,
           unsafe rendering and risky config, and tells you what to fix first, in plain English.
         </p>
 
@@ -391,7 +391,7 @@ function EmptyState({
         </ul>
         <p className={styles.checksNote}>
           Code is read, never run. No dependencies are installed.{" "}
-          <Link href="/limitations">What Shipcheck can&apos;t see</Link>
+          <Link href="/limitations">What Drydock can&apos;t see</Link>
         </p>
       </aside>
     </div>

@@ -1,16 +1,16 @@
 /**
- * Shipcheck CLI.
+ * Drydock CLI.
  *
  *   npx tsx scripts/scan.ts <github-url | absolute-or-relative-path> [--json] [--depth N] [--max-files N]
  *
- * Local paths are allowed here without SHIPCHECK_ALLOW_LOCAL, since the CLI
+ * Local paths are allowed here without DRYDOCK_ALLOW_LOCAL, since the CLI
  * runs on the user's own machine.
  */
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { looksLikeLocalPath } from "../src/engine/fetch";
 import { RULES } from "../src/engine/rules/catalog";
-import { scanDirectory, scanTarget, ShipcheckError } from "../src/engine/scan";
+import { scanDirectory, scanTarget, DrydockError } from "../src/engine/scan";
 import type { Finding, ScanResult, Severity } from "../src/engine/types";
 
 interface Args {
@@ -69,7 +69,7 @@ function findingLine(f: Finding): string {
 function printSummary(r: ScanResult): void {
   const c = r.counts;
   console.log("");
-  console.log(paint("1", `Shipcheck: ${clean(r.target)}`) + (r.commit ? paint("2", ` @ ${r.commit.slice(0, 7)}`) : ""));
+  console.log(paint("1", `Drydock: ${clean(r.target)}`) + (r.commit ? paint("2", ` @ ${r.commit.slice(0, 7)}`) : ""));
   console.log(`Score ${paint("1", String(r.score))}/100  grade ${paint("1", r.grade)}`);
   console.log(`Findings: ${c.critical} critical, ${c.high} high, ${c.medium} medium, ${c.low} low`);
   console.log(paint("2", `Files scanned ${r.stats.filesScanned}, skipped ${r.stats.filesSkipped}, commits ${r.stats.commitsScanned}, ${(r.stats.durationMs / 1000).toFixed(1)}s`));
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
     if (args.json) console.log(JSON.stringify(result, null, 2));
     else printSummary(result);
   } catch (e) {
-    if (e instanceof ShipcheckError) {
+    if (e instanceof DrydockError) {
       console.error(`Error: ${e.message}`);
       process.exit(1);
     }
@@ -137,7 +137,7 @@ async function isDir(p: string): Promise<boolean> {
 
 async function scanLocal(target: string, common: Parameters<typeof scanDirectory>[1]): Promise<ScanResult> {
   const abs = path.resolve(target);
-  if (!(await isDir(abs))) throw new ShipcheckError("invalid-target", `Not a directory: ${abs}`);
+  if (!(await isDir(abs))) throw new DrydockError("invalid-target", `Not a directory: ${abs}`);
   return scanDirectory(abs, { ...common, label: abs });
 }
 

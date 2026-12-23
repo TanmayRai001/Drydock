@@ -322,7 +322,7 @@ function ScorePanel({ result, children }: { result: ScanResult; children?: React
 
 /** Ask the findings list to reveal, expand and focus one finding. */
 function revealFinding(id: string) {
-  window.dispatchEvent(new CustomEvent("shipcheck:reveal", { detail: id }));
+  window.dispatchEvent(new CustomEvent("drydock:reveal", { detail: id }));
 }
 
 function FixFirst({ result }: { result: ScanResult }) {
@@ -426,8 +426,8 @@ function Findings({ result, fixed, announce }: { result: ScanResult; fixed: Read
       document.getElementById(findingAnchor(id))?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
       btn.focus({ preventScroll: true });
     };
-    window.addEventListener("shipcheck:reveal", onReveal);
-    return () => window.removeEventListener("shipcheck:reveal", onReveal);
+    window.addEventListener("drydock:reveal", onReveal);
+    return () => window.removeEventListener("drydock:reveal", onReveal);
   }, [all]);
 
   const toggle = (id: string) =>
@@ -469,7 +469,7 @@ function Findings({ result, fixed, announce }: { result: ScanResult; fixed: Read
           <div>
             <h3 className={styles.cleanTitle}>No issues found by these rules</h3>
             <p className={styles.cleanText}>
-              Shipcheck runs a small set of high-precision rules: hardcoded secrets, secrets in recent git history, injection,
+              Drydock runs a small set of high-precision rules: hardcoded secrets, secrets in recent git history, injection,
               unsafe rendering, weak JWT and session setup, and risky configuration. A clean result means none of those
               patterns matched. It is not a guarantee that the code is secure.
             </p>

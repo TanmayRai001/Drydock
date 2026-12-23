@@ -44,7 +44,7 @@ interface FixContextValue {
 
 const Ctx = createContext<FixContextValue | null>(null);
 
-const STORAGE_KEY = "shipcheck.ai";
+const STORAGE_KEY = "drydock.ai";
 
 const DEFAULTS: AiSettings = { mode: "off", localModel: "", keyProvider: "anthropic", apiKey: "", keyModel: "", baseUrl: "" };
 

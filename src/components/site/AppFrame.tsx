@@ -1,5 +1,5 @@
 /**
- * AppFrame: the hero's live HTML mock of a Shipcheck report for a sample repo.
+ * AppFrame: the hero's live HTML mock of a Drydock report for a sample repo.
  * Every number follows the real engine (src/engine/score.ts): critical 25, high 12, medium 5,
  * low 2; repeats of one rule cost 40% of its weight. The six mock findings and their rules:
  *   secret.history (critical)            25
@@ -36,7 +36,7 @@ const SEV_SHORT = { critical: "Crit", high: "High", medium: "Med", low: "Low" } 
 
 export function AppFrame({ className }: { className?: string }) {
   return (
-    <figure className={`${styles.figure} ${className ?? ""}`} aria-label="Example Shipcheck report">
+    <figure className={`${styles.figure} ${className ?? ""}`} aria-label="Example Drydock report">
       <p className="visually-hidden">
         Example report for the sample repo pinewood/notes-api: score 42 of 100, grade D, with 1 critical, 2 high,
         2 medium and 1 low finding. First fix: a Stripe live key added to .env in commit 3f9c1a2 and deleted later,

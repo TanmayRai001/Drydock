@@ -6,7 +6,7 @@ import styles from "./page.module.css";
 export const metadata: Metadata = {
   title: "Benchmark",
   description:
-    "How precise Shipcheck's code rules are on deliberately vulnerable apps and real open-source projects: every finding read by hand, false positives and known misses listed.",
+    "How precise Drydock's code rules are on deliberately vulnerable apps and real open-source projects: every finding read by hand, false positives and known misses listed.",
 };
 
 /*
@@ -77,7 +77,7 @@ export default function BenchmarkPage() {
             <p className={styles.kicker}>Benchmark</p>
             <h1 className={styles.title}>How often the code rules are right</h1>
             <p className={styles.lead}>
-              We ran Shipcheck&apos;s code rules on three apps that are vulnerable on purpose and six real open-source
+              We ran Drydock&apos;s code rules on three apps that are vulnerable on purpose and six real open-source
               projects, then read the code behind every finding by hand. Here is what was right, what was wrong, and what
               was missed.
             </p>

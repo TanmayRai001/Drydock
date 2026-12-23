@@ -60,7 +60,7 @@ export function src(p: string, content: string, kind: SourceFile["kind"] = "code
 
 /** A fresh temp dir with the given files; returns its path and a cleanup function. */
 export function tempTree(files: Record<string, string>): { dir: string; cleanup: () => void } {
-  const dir = mkdtempSync(path.join(tmpdir(), "shipcheck-test-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "drydock-test-"));
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(dir, rel);
     mkdirSync(path.dirname(abs), { recursive: true });

@@ -33,10 +33,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // The Dockerfile builds with SHIPCHECK_STANDALONE=1 to get .next/standalone (server.js plus only
+  // The Dockerfile builds with DRYDOCK_STANDALONE=1 to get .next/standalone (server.js plus only
   // the traced dependencies), which shrinks the image from about 1 GB to about 420 MB. Without it,
   // `npm run build && npm start` works as usual (`next start` doesn't support standalone output).
-  output: process.env.SHIPCHECK_STANDALONE === "1" ? "standalone" : undefined,
+  output: process.env.DRYDOCK_STANDALONE === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   devIndicators: false,

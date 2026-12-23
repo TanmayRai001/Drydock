@@ -95,24 +95,24 @@ jobs:
 
       # Builds the real image (including the apt-get install of git). Nothing is pushed.
       - name: Build image
-        run: docker build -t shipcheck:ci .
+        run: docker build -t drydock:ci .
 
       - name: Smoke test
         run: |
-          docker run -d --name shipcheck -p 3000:3000 shipcheck:ci
+          docker run -d --name drydock -p 3000:3000 drydock:ci
           for i in $(seq 1 30); do
             if body=$(curl -fsS http://127.0.0.1:3000/api/health); then
               echo "$body"
               echo "$body" | grep -q '"git":true'
-              test "$(docker exec shipcheck id -u)" = "1000"
+              test "$(docker exec drydock id -u)" = "1000"
               curl -fsS -o /dev/null http://127.0.0.1:3000/
               exit 0
             fi
             sleep 2
           done
-          docker logs shipcheck
+          docker logs drydock
           exit 1
 
       - name: Image size
         if: always()
-        run: docker image ls shipcheck:ci
+        run: docker image ls drydock:ci

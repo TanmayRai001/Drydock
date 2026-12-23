@@ -81,8 +81,8 @@ export function VerifiedBadge({ verification, source = "rule" }: { verification:
       </summary>
       <span id={tipId} role="tooltip" className={styles.tip} data-show={tip || undefined}>
         {source === "ai"
-          ? "Shipcheck applied this AI patch to a copy of the captured code region and re-ran its checks there."
-          : "Shipcheck applied this patch to a copy of the file and re-ran its checks."}
+          ? "Drydock applied this AI patch to a copy of the captured code region and re-ran its checks there."
+          : "Drydock applied this patch to a copy of the file and re-ran its checks."}
       </span>
       <div className={styles.verifyBody}>
         <ul className={styles.checks} role="list">
@@ -242,7 +242,7 @@ function PromptOnly({ finding: f, unverified }: { finding: Finding; unverified: 
       </p>
       {unverified && (
         <p className={styles.quiet}>
-          Shipcheck drafted a patch for this, but the re-scan didn&apos;t come back clean, so it isn&apos;t shown.
+          Drydock drafted a patch for this, but the re-scan didn&apos;t come back clean, so it isn&apos;t shown.
         </p>
       )}
       <div className={styles.actions}>
@@ -368,7 +368,7 @@ function AiAnswer({
           <PatchBlock finding={f} patch={patch} rest={followUps.rest} />
         </div>
       ) : patch ? (
-        <p className={styles.quiet}>The AI drafted a patch, but Shipcheck&apos;s re-scan didn&apos;t come back clean, so it isn&apos;t shown.</p>
+        <p className={styles.quiet}>The AI drafted a patch, but Drydock&apos;s re-scan didn&apos;t come back clean, so it isn&apos;t shown.</p>
       ) : null}
       {entry.note && <p className={styles.quiet}>{entry.note}</p>}
     </div>

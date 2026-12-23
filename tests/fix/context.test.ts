@@ -52,7 +52,7 @@ test("prompt: says where, what and how to verify, with the rule's constraint", (
   assert.match(p, /User input `req\.query\.id` \(line 3\) reaches/);
   assert.match(p, /parameterised query/);
   assert.match(p, /don't add dependencies unless necessary/);
-  assert.match(p, /re-running Shipcheck/);
+  assert.match(p, /re-running Drydock/);
 });
 
 test("redaction: planted fake secrets never appear in context, patch before/after/diff or fix prompt", async () => {

@@ -47,8 +47,8 @@ export function LocalHosted() {
             </div>
             <pre className={styles.term} aria-hidden="true">
               <code>
-                <span className={styles.prompt}>~/shipcheck $</span> npm install{"\n"}
-                <span className={styles.prompt}>~/shipcheck $</span> npm run scan -- ~/code/my-app{"\n"}
+                <span className={styles.prompt}>~/drydock $</span> npm install{"\n"}
+                <span className={styles.prompt}>~/drydock $</span> npm run scan -- ~/code/my-app{"\n"}
                 <span className={styles.ok}>Score 42/100</span>  grade D
               </code>
             </pre>

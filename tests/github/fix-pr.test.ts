@@ -70,7 +70,7 @@ describe("fix-pr: happy path", () => {
     const { gh, POST } = setup();
     const r = await call(POST, requestBody({ patches: [p1(), p2(), p3()] }));
     assert.equal(r.status, 200, r.text);
-    assert.deepEqual(r.json, { url: "https://github.com/acme/app/pull/42", branch: "shipcheck/fix-aaaaaaa-20261212101530", number: 42 });
+    assert.deepEqual(r.json, { url: "https://github.com/acme/app/pull/42", branch: "drydock/fix-aaaaaaa-20261212101530", number: 42 });
     assert.equal(r.res.headers.get("cache-control"), "no-store");
 
     assert.deepEqual(gh.seq(), [
@@ -95,7 +95,7 @@ describe("fix-pr: happy path", () => {
       assert.equal(c.headers.authorization, `Bearer ${TOKEN}`);
       assert.equal(c.headers.accept, "application/vnd.github+json");
       assert.equal(c.headers["x-github-api-version"], "2022-11-28");
-      assert.equal(c.headers["user-agent"], "shipcheck");
+      assert.equal(c.headers["user-agent"], "drydock");
       assert.ok(!c.url.includes(TOKEN));
       assert.ok(!JSON.stringify(c.body ?? "").includes(TOKEN));
     }
@@ -129,16 +129,16 @@ describe("fix-pr: happy path", () => {
     const commit = commits[0].body as { message: string; tree: string; parents: string[] };
     assert.deepEqual(commit.parents, [HEAD]);
     assert.equal(commit.tree, "c".repeat(40));
-    assert.match(commit.message, /^Fix 3 security issues found by Shipcheck\n\n/);
+    assert.match(commit.message, /^Fix 3 security issues found by Drydock\n\n/);
     assert.match(commit.message, /- src\/db\.ts:2: SQL injection/i);
     assert.match(commit.message, /- src\/config\.ts:2: /);
 
     const ref = gh.calls.find((c) => c.path.endsWith("/git/refs"))!.body as { ref: string; sha: string };
-    assert.deepEqual(ref, { ref: "refs/heads/shipcheck/fix-aaaaaaa-20261212101530", sha: "d".repeat(40) });
+    assert.deepEqual(ref, { ref: "refs/heads/drydock/fix-aaaaaaa-20261212101530", sha: "d".repeat(40) });
 
     const pr = gh.calls.find((c) => c.path.endsWith("/pulls"))!.body as { title: string; head: string; base: string; body: string };
-    assert.equal(pr.title, "Fix 3 security issues found by Shipcheck");
-    assert.equal(pr.head, "shipcheck/fix-aaaaaaa-20261212101530");
+    assert.equal(pr.title, "Fix 3 security issues found by Drydock");
+    assert.equal(pr.head, "drydock/fix-aaaaaaa-20261212101530");
     assert.equal(pr.base, "main");
     assert.match(pr.body, /### 1\. `src\/db\.ts` \(line 2\)/);
     assert.match(pr.body, /### 3\. `src\/config\.ts` \(line 2\)/);
@@ -409,21 +409,21 @@ describe("fix-pr: cleanup on failure after the branch exists", () => {
     assert.equal(r.status, 502);
     const seq = gh.seq();
     assert.equal(seq[seq.length - 2], "POST /pulls");
-    assert.equal(seq[seq.length - 1], "DELETE /git/refs/heads/shipcheck/fix-aaaaaaa-20261212101530");
+    assert.equal(seq[seq.length - 1], "DELETE /git/refs/heads/drydock/fix-aaaaaaa-20261212101530");
   });
 
   it("deletes the branch and reports a duplicate pull request as 409", async () => {
     const { gh, POST } = setup({ fail: { "POST /pulls": { status: 422, body: { message: "Validation Failed: A pull request already exists for acme:x." } } } });
     const r = await call(POST, requestBody({ patches: [p1()] }));
     assert.equal(r.status, 409);
-    assert.ok(gh.seq().some((s) => s.startsWith("DELETE /git/refs/heads/shipcheck/")));
+    assert.ok(gh.seq().some((s) => s.startsWith("DELETE /git/refs/heads/drydock/")));
   });
 
   it("reports the original error even if the cleanup fails too", async () => {
     const { POST } = setup({
       fail: {
         "POST /pulls": { status: 403, body: { message: "Resource not accessible by personal access token" } },
-        "DELETE /git/refs/heads/shipcheck/fix-aaaaaaa-20261212101530": { status: 500 },
+        "DELETE /git/refs/heads/drydock/fix-aaaaaaa-20261212101530": { status: 500 },
       },
     });
     const r = await call(POST, requestBody({ patches: [p1()] }));
@@ -444,7 +444,7 @@ describe("fix-pr: cleanup on failure after the branch exists", () => {
     });
     const r = await call(POST, requestBody({ patches: [p1()] }));
     assert.equal(r.status, 200, r.text);
-    assert.match(String(r.json.branch), /^shipcheck\/fix-aaaaaaa-20261212101530-[0-9a-f]{4}$/);
+    assert.match(String(r.json.branch), /^drydock\/fix-aaaaaaa-20261212101530-[0-9a-f]{4}$/);
     assert.equal(gh.calls.filter((c) => c.path.endsWith("/git/refs")).length, 2);
   });
 });

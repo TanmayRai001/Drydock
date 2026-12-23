@@ -103,7 +103,7 @@ describe("validateRemoteBaseUrl", () => {
     assert.equal(validateRemoteBaseUrl("https://api.example.com/v1/%2e%2e/admin", null).url, "https://api.example.com/admin");
   });
 
-  it("honours the SHIPCHECK_AI_HOSTS allow-list, including *.suffix entries", () => {
+  it("honours the DRYDOCK_AI_HOSTS allow-list, including *.suffix entries", () => {
     const allow = parseHostAllowList(" api.openai.com, *.example.org ,");
     assert.deepEqual(allow, ["api.openai.com", "*.example.org"]);
     assert.equal(validateRemoteBaseUrl("https://api.openai.com/v1", allow).ok, true);
@@ -117,22 +117,22 @@ describe("validateRemoteBaseUrl", () => {
 
 describe("resolveProvider", () => {
   it("ignores a client-supplied baseUrl for Ollama and uses the server's", () => {
-    const policy = readAiPolicy({ SHIPCHECK_ENABLE_OLLAMA: "1", SHIPCHECK_OLLAMA_URL: "http://127.0.0.1:11434/" });
+    const policy = readAiPolicy({ DRYDOCK_ENABLE_OLLAMA: "1", DRYDOCK_OLLAMA_URL: "http://127.0.0.1:11434/" });
     const r = resolveProvider({ provider: "ollama", model: "coder:7b", baseUrl: "http://169.254.169.254/latest" }, policy);
     assert.equal(r.url, "http://127.0.0.1:11434/api/chat");
   });
 
   it("refuses Ollama unless the server enables it", () => {
     assert.throws(() => resolveProvider({ provider: "ollama", model: "m" }, readAiPolicy({})), (e: AiError) => e.code === "provider_not_allowed");
-    assert.equal(readAiPolicy({ SHIPCHECK_ALLOW_LOCAL: "1" }).ollama.enabled, true);
-    assert.equal(readAiPolicy({ SHIPCHECK_ENABLE_OLLAMA: "1" }).ollama.enabled, true);
-    assert.equal(readAiPolicy({ SHIPCHECK_ENABLE_OLLAMA: "true" }).ollama.enabled, false);
+    assert.equal(readAiPolicy({ DRYDOCK_ALLOW_LOCAL: "1" }).ollama.enabled, true);
+    assert.equal(readAiPolicy({ DRYDOCK_ENABLE_OLLAMA: "1" }).ollama.enabled, true);
+    assert.equal(readAiPolicy({ DRYDOCK_ENABLE_OLLAMA: "true" }).ollama.enabled, false);
   });
 
   it("drops credentials from an operator Ollama URL and falls back on junk", () => {
-    assert.equal(readAiPolicy({ SHIPCHECK_OLLAMA_URL: "http://u:p@10.0.0.2:11434" }).ollama.baseUrl, "http://127.0.0.1:11434");
-    assert.equal(readAiPolicy({ SHIPCHECK_OLLAMA_URL: "gopher://x" }).ollama.baseUrl, "http://127.0.0.1:11434");
-    assert.equal(readAiPolicy({ SHIPCHECK_OLLAMA_URL: "http://gpu-box:11434" }).ollama.baseUrl, "http://gpu-box:11434");
+    assert.equal(readAiPolicy({ DRYDOCK_OLLAMA_URL: "http://u:p@10.0.0.2:11434" }).ollama.baseUrl, "http://127.0.0.1:11434");
+    assert.equal(readAiPolicy({ DRYDOCK_OLLAMA_URL: "gopher://x" }).ollama.baseUrl, "http://127.0.0.1:11434");
+    assert.equal(readAiPolicy({ DRYDOCK_OLLAMA_URL: "http://gpu-box:11434" }).ollama.baseUrl, "http://gpu-box:11434");
   });
 
   it("uses a fixed Anthropic URL whatever the client sends", () => {
@@ -151,7 +151,7 @@ describe("resolveProvider", () => {
   });
 
   it("can turn bring-your-own-key providers off", () => {
-    const p = readAiPolicy({ SHIPCHECK_ALLOW_BYO_KEY: "0" });
+    const p = readAiPolicy({ DRYDOCK_ALLOW_BYO_KEY: "0" });
     assert.throws(() => resolveProvider({ provider: "anthropic", model: "m", apiKey: FAKE_KEY }, p), (e: AiError) => e.code === "provider_not_allowed");
   });
 });

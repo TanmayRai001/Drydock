@@ -1,6 +1,6 @@
-# Deploying Shipcheck for $0
+# Deploying Drydock for $0
 
-Shipcheck is one Next.js app: the site, the scan API and the scanner run in the same Node.js process.
+Drydock is one Next.js app: the site, the scan API and the scanner run in the same Node.js process.
 The scanner runs `git` to clone public repositories, so the host must be able to run a long-lived Node
 process **with the `git` binary available** and a writable temp folder. That rules out most serverless
 free tiers (no `git`, short time limits, read-only file systems) and points at container hosts, a free
@@ -15,7 +15,7 @@ VM, or your own machine.
 The repository has a `Dockerfile` (multi-stage, `node:22-slim`):
 
 1. `deps`: `npm ci --ignore-scripts` (no dependency install scripts run).
-2. `build`: `next build` with `SHIPCHECK_STANDALONE=1`, which makes `next.config.ts` set
+2. `build`: `next build` with `DRYDOCK_STANDALONE=1`, which makes `next.config.ts` set
    `output: "standalone"` (outside Docker the normal output is kept, so `npm start` works). The build writes
    `.next/standalone`: a `server.js` plus only the files and dependencies the server needs.
 3. `run`: `node:22-slim` plus `git` and `ca-certificates`, the standalone server, `.next/static` and
@@ -24,11 +24,11 @@ The repository has a `Dockerfile` (multi-stage, `node:22-slim`):
    read-only for `node`, except `.next` (Next.js writes its cache there).
 
 ```bash
-docker build -t shipcheck \
-  --build-arg NEXT_PUBLIC_SITE_URL=https://shipcheck.example.com \
-  --build-arg NEXT_PUBLIC_SHIPCHECK_REPO_URL=https://github.com/<owner>/<repo> \
+docker build -t drydock \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://drydock.example.com \
+  --build-arg NEXT_PUBLIC_DRYDOCK_REPO_URL=https://github.com/<owner>/<repo> \
   .
-docker run --rm -p 3000:3000 -e SHIPCHECK_PROXY_HOPS=1 shipcheck
+docker run --rm -p 3000:3000 -e DRYDOCK_PROXY_HOPS=1 drydock
 curl http://localhost:3000/api/health   # {"status":"ok","git":true}
 ```
 
@@ -53,8 +53,8 @@ built from a scratch copy of the `Dockerfile` with three differences: the `run` 
 
 ```bash
 docker build --network host -f <scratch copy> \
-  --build-arg NEXT_PUBLIC_SHIPCHECK_REPO_URL=https://github.com/example-owner/shipcheck -t shipcheck-test .
-docker run -d -p 127.0.0.1:3101:3000 -e SHIPCHECK_PROXY_HOPS=1 shipcheck-test
+  --build-arg NEXT_PUBLIC_DRYDOCK_REPO_URL=https://github.com/example-owner/drydock -t drydock-test .
+docker run -d -p 127.0.0.1:3101:3000 -e DRYDOCK_PROXY_HOPS=1 drydock-test
 ```
 
 | Check | Result |
@@ -66,7 +66,7 @@ docker run -d -p 127.0.0.1:3101:3000 -e SHIPCHECK_PROXY_HOPS=1 shipcheck-test
 | User | `id` gives `uid=1000(node)`; the server process runs as `node`. Writing to `/app` or `/app/server.js` is refused; `/app/.next` is writable. |
 | Security headers on `/` and `/api/health` | `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` present; no `X-Powered-By`. |
 | Real scan: `POST /api/scan` with `{"target":"https://github.com/OWASP/NodeGoat"}` | NDJSON streamed back: 11 `progress` events, then one `result` (grade F, 9 findings, 5 patches all marked verified, 58 files and 20 commits scanned). `/tmp` was empty afterwards. For this run only, the container used the host network and the sandbox proxy and CA, so `git clone` could reach github.com. |
-| GitHub links | With `NEXT_PUBLIC_SHIPCHECK_REPO_URL` set: 4 links to that URL on `/`. Built without it: no GitHub links at all. |
+| GitHub links | With `NEXT_PUBLIC_DRYDOCK_REPO_URL` set: 4 links to that URL on `/`. Built without it: no GitHub links at all. |
 | Without `git` (`node:22-slim`, apt step removed) | `503 {"status":"degraded","git":false}`, as intended. |
 | Size | The test image is 1.72 GB, almost all of it the full `node:22-bookworm` base. The same build on `node:22-slim` without `git` is 424 MB on disk (105 MB compressed); the app layers are about 73 MB. The real image adds `git` and its dependencies on top of that; that number could not be measured here. |
 
@@ -77,7 +77,7 @@ every push and pull request, and smoke-tests `/api/health` (`"git":true`), the `
 
 | Option | How it fits | Watch out for |
 |---|---|---|
-| **Your own machine** (`npm run build && npm start`, or the container) | Always free, and the only option where local mode (`SHIPCHECK_ALLOW_LOCAL=1`) and a local model are safe, because only you can reach it. Good for the demo video. | Not public. To show it to someone, use a tunnel only for a short session and keep `SHIPCHECK_ALLOW_LOCAL` off while it is exposed. |
+| **Your own machine** (`npm run build && npm start`, or the container) | Always free, and the only option where local mode (`DRYDOCK_ALLOW_LOCAL=1`) and a local model are safe, because only you can reach it. Good for the demo video. | Not public. To show it to someone, use a tunnel only for a short session and keep `DRYDOCK_ALLOW_LOCAL` off while it is exposed. |
 | **A container host with a free tier** (services that build from a Dockerfile or a Git repo and run a web service) | The Dockerfile is all they need. `git` is in the image. | Check current terms: many free tiers sleep after inactivity (the first request then waits for a cold start), cap memory (a scan of a large repo needs a few hundred MB), cap monthly hours or bandwidth, or require a card. Make sure the service allows outbound HTTPS to `github.com`. |
 | **A free VM tier from a cloud provider** | A full Linux VM: install Docker or Node 22 plus `git`, run the container behind a reverse proxy (Caddy or nginx) with HTTPS. Nothing sleeps. | Check current terms: free VMs are usually small, region-limited and may need a card; you are responsible for OS updates, the firewall and TLS. Set a budget alert. |
 | **Serverless functions** | Not recommended. | Usually no `git` binary, short execution limits and a read-only file system; scans can take up to two minutes. |
@@ -94,11 +94,11 @@ several instances would each allow the full rate.
    memory (a few hundred MB per scan), monthly hours and bandwidth, whether a card is required, and
    whether outbound HTTPS to `github.com` is allowed.
 2. Build from the `Dockerfile`. Set the build-time variables `NEXT_PUBLIC_SITE_URL` (your public URL)
-   and `NEXT_PUBLIC_SHIPCHECK_REPO_URL` (your repository; leave it out to hide the GitHub links).
-3. Set the run-time variables: `SHIPCHECK_PROXY_HOPS` (usually `1` behind the host's proxy), and
-   `SHIPCHECK_AI_HOSTS` or `SHIPCHECK_ALLOW_BYO_KEY=0`. Most hosts set `PORT` themselves.
-4. **Never set `SHIPCHECK_ALLOW_LOCAL`.** On a public server it lets anyone read files on the server.
-   Leave `SHIPCHECK_ENABLE_OLLAMA` unset too.
+   and `NEXT_PUBLIC_DRYDOCK_REPO_URL` (your repository; leave it out to hide the GitHub links).
+3. Set the run-time variables: `DRYDOCK_PROXY_HOPS` (usually `1` behind the host's proxy), and
+   `DRYDOCK_AI_HOSTS` or `DRYDOCK_ALLOW_BYO_KEY=0`. Most hosts set `PORT` themselves.
+4. **Never set `DRYDOCK_ALLOW_LOCAL`.** On a public server it lets anyone read files on the server.
+   Leave `DRYDOCK_ENABLE_OLLAMA` unset too.
 5. Point the host's health check at `/api/health` and run one instance only.
 6. After the deploy: `curl https://<your-site>/api/health` should return `{"status":"ok","git":true}`,
    and a scan of `https://github.com/OWASP/NodeGoat` should finish. Then go through the hardening
@@ -106,25 +106,25 @@ several instances would each allow the full rate.
 
 ## Environment variables
 
-Every variable the code reads, found by searching the source for `SHIPCHECK_` and `process.env`:
+Every variable the code reads, found by searching the source for `DRYDOCK_` and `process.env`:
 
 | Variable | Public server | Default | What it does |
 |---|---|---|---|
 | `PORT` | set by most hosts | `3000` | Port the server listens on (`server.js` in the image, `next start` outside it). |
 | `HOSTNAME` | leave as is | `0.0.0.0` in the image | Address the server binds to. |
 | `NEXT_PUBLIC_SITE_URL` | **set** | `http://localhost:3000` | Absolute site URL for Open Graph links. Public by design (no secret). Build time only: compiled into the pages, so pass it to `next build` (Docker: `--build-arg`). |
-| `NEXT_PUBLIC_SHIPCHECK_REPO_URL` | recommended | unset | Public source repository, shown as the "GitHub" links in the header, footer and landing page. Must be `https://github.com/<owner>/<repo>`; any other value counts as unset. When unset, those links are left out. Build time only, like `NEXT_PUBLIC_SITE_URL`. |
-| `SHIPCHECK_PROXY_HOPS` | **set** | `0` | How many trusted proxies append to `X-Forwarded-For`. Rate limiting keys on the client address. Most container hosts and a single reverse proxy mean `1`. With `0` the left-most address is used, which a client can forge unless your edge replaces the header. Get this right or the per-client limits are meaningless. |
-| `SHIPCHECK_ALLOW_LOCAL` | **never** | unset | `1` lets the web app scan absolute folder paths on the server and also enables a local Ollama model. On a public server it lets anyone read any folder the server can read. Local use only. |
-| `SHIPCHECK_ENABLE_OLLAMA` | normally unset | unset | `1` enables the local-model provider without local folders. Only useful if an Ollama server runs next to Shipcheck and you accept the GPU or CPU cost of strangers' requests. |
-| `SHIPCHECK_OLLAMA_URL` | with Ollama only | `http://127.0.0.1:11434` | Where Ollama listens. Read from the server environment only; a URL sent by a browser is ignored. |
-| `SHIPCHECK_OLLAMA_MODEL` | with Ollama only | unset | Default model name for Ollama. |
-| `SHIPCHECK_OLLAMA_TIMEOUT_MS` | optional | `90000` (5 000 to 140 000) | Time limit for one Ollama request. |
-| `SHIPCHECK_OLLAMA_NUM_CTX` | optional | `8192` (2 048 to 32 768) | Context size asked of Ollama. |
-| `SHIPCHECK_ALLOW_BYO_KEY` | optional | on | `0` turns off bring-your-own-key AI providers. Keys are used for one request and never stored or logged. |
-| `SHIPCHECK_AI_HOSTS` | recommended | unset (any public host) | Comma-separated allow-list of hosts that bring-your-own-key requests may go to (`*.example.com` allows subdomains). Private and internal addresses are always refused. Restricting it limits what your server can be asked to call. |
-| `SHIPCHECK_AI_TIMEOUT_MS` | optional | `90000` (5 000 to 140 000) | Time limit for one remote AI request. |
-| `SHIPCHECK_STANDALONE` | set by the Dockerfile | unset | Build time only. `1` makes `next build` write standalone output (`.next/standalone/server.js`). Outside Docker leave it unset so `npm start` works. |
+| `NEXT_PUBLIC_DRYDOCK_REPO_URL` | recommended | unset | Public source repository, shown as the "GitHub" links in the header, footer and landing page. Must be `https://github.com/<owner>/<repo>`; any other value counts as unset. When unset, those links are left out. Build time only, like `NEXT_PUBLIC_SITE_URL`. |
+| `DRYDOCK_PROXY_HOPS` | **set** | `0` | How many trusted proxies append to `X-Forwarded-For`. Rate limiting keys on the client address. Most container hosts and a single reverse proxy mean `1`. With `0` the left-most address is used, which a client can forge unless your edge replaces the header. Get this right or the per-client limits are meaningless. |
+| `DRYDOCK_ALLOW_LOCAL` | **never** | unset | `1` lets the web app scan absolute folder paths on the server and also enables a local Ollama model. On a public server it lets anyone read any folder the server can read. Local use only. |
+| `DRYDOCK_ENABLE_OLLAMA` | normally unset | unset | `1` enables the local-model provider without local folders. Only useful if an Ollama server runs next to Drydock and you accept the GPU or CPU cost of strangers' requests. |
+| `DRYDOCK_OLLAMA_URL` | with Ollama only | `http://127.0.0.1:11434` | Where Ollama listens. Read from the server environment only; a URL sent by a browser is ignored. |
+| `DRYDOCK_OLLAMA_MODEL` | with Ollama only | unset | Default model name for Ollama. |
+| `DRYDOCK_OLLAMA_TIMEOUT_MS` | optional | `90000` (5 000 to 140 000) | Time limit for one Ollama request. |
+| `DRYDOCK_OLLAMA_NUM_CTX` | optional | `8192` (2 048 to 32 768) | Context size asked of Ollama. |
+| `DRYDOCK_ALLOW_BYO_KEY` | optional | on | `0` turns off bring-your-own-key AI providers. Keys are used for one request and never stored or logged. |
+| `DRYDOCK_AI_HOSTS` | recommended | unset (any public host) | Comma-separated allow-list of hosts that bring-your-own-key requests may go to (`*.example.com` allows subdomains). Private and internal addresses are always refused. Restricting it limits what your server can be asked to call. |
+| `DRYDOCK_AI_TIMEOUT_MS` | optional | `90000` (5 000 to 140 000) | Time limit for one remote AI request. |
+| `DRYDOCK_STANDALONE` | set by the Dockerfile | unset | Build time only. `1` makes `next build` write standalone output (`.next/standalone/server.js`). Outside Docker leave it unset so `npm start` works. |
 
 There are no API keys to set: the server needs none. Fix PR uses a GitHub token the user pastes for
 that one request; AI providers use the user's own key the same way.
@@ -133,17 +133,17 @@ that one request; AI providers use the user's own key the same way.
 
 Before the link goes public:
 
-- [ ] `SHIPCHECK_ALLOW_LOCAL` is **not** set (check the host's environment page, not just your notes).
-- [ ] `SHIPCHECK_PROXY_HOPS` matches the number of proxies in front of the app. Test it: send a request
+- [ ] `DRYDOCK_ALLOW_LOCAL` is **not** set (check the host's environment page, not just your notes).
+- [ ] `DRYDOCK_PROXY_HOPS` matches the number of proxies in front of the app. Test it: send a request
       with a forged `X-Forwarded-For` and confirm the rate limit still applies to you.
 - [ ] HTTPS only. Most hosts terminate TLS for you; on a VM, put Caddy or nginx in front and redirect HTTP.
 - [ ] One instance, so the in-memory rate limits and the two-scan concurrency cap hold.
 - [ ] The container runs as the non-root `node` user (the Dockerfile does this; don't override `USER`).
 - [ ] Outbound network: the app needs HTTPS to `github.com` (clones) and, for Fix PR, `api.github.com`.
-      If the host lets you restrict egress, allow those and any AI hosts you list in `SHIPCHECK_AI_HOSTS`,
+      If the host lets you restrict egress, allow those and any AI hosts you list in `DRYDOCK_AI_HOSTS`,
       and block cloud metadata addresses such as `169.254.169.254`.
-- [ ] Ollama off unless you mean it (`SHIPCHECK_ENABLE_OLLAMA` unset).
-- [ ] `SHIPCHECK_AI_HOSTS` set to the providers you expect, or `SHIPCHECK_ALLOW_BYO_KEY=0`.
+- [ ] Ollama off unless you mean it (`DRYDOCK_ENABLE_OLLAMA` unset).
+- [ ] `DRYDOCK_AI_HOSTS` set to the providers you expect, or `DRYDOCK_ALLOW_BYO_KEY=0`.
 - [ ] Logs: the app writes only short error lines, with keys and tokens scrubbed out. Don't add
       request-body logging at the host or proxy level, since fix and Fix PR requests carry a user's key
       or token.
@@ -159,7 +159,7 @@ Before the link goes public:
 ```bash
 npm install
 npm run build && npm start                     # hosted mode, http://localhost:3000
-SHIPCHECK_ALLOW_LOCAL=1 npm run dev            # local mode: scan folders, use a local model
+DRYDOCK_ALLOW_LOCAL=1 npm run dev            # local mode: scan folders, use a local model
 ```
 
 Local mode is the privacy story: code never leaves the machine, and a local model through Ollama keeps

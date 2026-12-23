@@ -8,7 +8,7 @@ import { readAiPolicy } from "../../src/engine/llm/policy";
 import type { Finding, Patch } from "../../src/engine/types";
 import { captureConsole, FAKE_KEY, fakePatch, FIXED_CODE, jsonResponse, makeFinding, mockGlobalFetch, modelJson, ollamaReply } from "./helpers";
 
-const ollamaPolicy = readAiPolicy({ SHIPCHECK_ENABLE_OLLAMA: "1", SHIPCHECK_OLLAMA_URL: "http://127.0.0.1:11434" });
+const ollamaPolicy = readAiPolicy({ DRYDOCK_ENABLE_OLLAMA: "1", DRYDOCK_OLLAMA_URL: "http://127.0.0.1:11434" });
 const ollama = { provider: "ollama" as const, model: "coder:7b" };
 const GOOD_EXPLANATION = "The query glues the id from the URL into SQL. The fix passes it as a parameter.";
 
@@ -152,7 +152,7 @@ describe("aiFix (contract wrapper)", () => {
   it("returns a note when Ollama is not enabled on the server", async () => {
     const r = await aiFix(makeFinding(), ollama);
     assert.equal(r.patch, null);
-    if (process.env.SHIPCHECK_ALLOW_LOCAL !== "1" && process.env.SHIPCHECK_ENABLE_OLLAMA !== "1") assert.match(r.note ?? "", /turned off/);
+    if (process.env.DRYDOCK_ALLOW_LOCAL !== "1" && process.env.DRYDOCK_ENABLE_OLLAMA !== "1") assert.match(r.note ?? "", /turned off/);
   });
 
   it("scrubs the key if a model echoes it in its explanation", async () => {

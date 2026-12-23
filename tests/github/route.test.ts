@@ -23,7 +23,7 @@ describe("POST /api/fix-pr (route module)", () => {
       const body = await res.json();
       assert.equal(res.status, 200, JSON.stringify(body));
       assert.equal(body.number, 42);
-      assert.match(body.branch, new RegExp(`^shipcheck/fix-${HEAD.slice(0, 7)}-\\d{14}$`));
+      assert.match(body.branch, new RegExp(`^drydock/fix-${HEAD.slice(0, 7)}-\\d{14}$`));
       assert.equal(res.headers.get("cache-control"), "no-store");
       assert.ok(gh.calls.every((c) => new URL(c.url).origin === "https://api.github.com"));
     } finally {

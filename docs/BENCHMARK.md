@@ -197,7 +197,7 @@ hand against the code around it.
 | Juice Shop | 38 / 28 | 66 | 29 | 28 | 1 | 167 ms |
 
 No template-produced patch failed verification on these apps; every patch that is not shown was withheld
-because the line it changes contains a hardcoded secret, which Shipcheck never prints (so `before` could not
+because the line it changes contains a hardcoded secret, which Drydock never prints (so `before` could not
 match the real file). Secret findings (9 in app code, 26 in tests) never get a patch by design: the fix is
 rotating the key, and their prompt says so first. Scores, grades and finding ids are unchanged from the
 scan without fixes (NodeGoat 4 F, DVNA 27 F, Juice Shop 0 F).
@@ -236,7 +236,7 @@ need a new dependency installed before they build, which their follow-up says.
 
 ### Limits of verification
 
-- It re-runs Shipcheck's own rules, so a patch is only as checked as the rule is precise. For
+- It re-runs Drydock's own rules, so a patch is only as checked as the rule is precise. For
   `path.traversal` the rule accepts any `basename(`/`startsWith(` in the function, so verification there
   proves little beyond "it parses and adds no new finding"; the template's own root check is what fixes it.
 - It does not type-check or run anything. A TypeScript patch can parse yet fail `tsc` (the templates use

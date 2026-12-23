@@ -7,7 +7,7 @@
  *
  * 1. `validateRemoteBaseUrl` rejects anything that is not https on port 443 with a public-looking
  *    DNS name: no IP literals in any notation, no userinfo, no localhost or internal suffixes,
- *    and, if the operator set SHIPCHECK_AI_HOSTS, only hosts on that list.
+ *    and, if the operator set DRYDOCK_AI_HOSTS, only hosts on that list.
  * 2. `guardedFetch` resolves the name itself and refuses to connect when any resolved address is
  *    private, loopback, link-local, reserved or otherwise non-public. The check runs inside the
  *    socket's own DNS lookup, so the address that was checked is the address that is used (no
@@ -134,7 +134,7 @@ export interface UrlCheck {
   reason?: string;
 }
 
-/** Parse SHIPCHECK_AI_HOSTS: comma-separated host names; "*.example.com" allows subdomains. */
+/** Parse DRYDOCK_AI_HOSTS: comma-separated host names; "*.example.com" allows subdomains. */
 export function parseHostAllowList(raw: string | undefined): string[] | null {
   if (!raw || !raw.trim()) return null;
   return raw
@@ -191,7 +191,7 @@ export function validateRemoteBaseUrl(raw: unknown, allowList: string[] | null):
 // ---------------------------------------------------------------------------------------------
 // Connect-time DNS guard
 
-export const BLOCKED_CODE = "ESHIPCHECK_BLOCKED_ADDRESS";
+export const BLOCKED_CODE = "EDRYDOCK_BLOCKED_ADDRESS";
 
 type Resolver = (hostname: string, options: dns.LookupAllOptions, cb: (err: NodeJS.ErrnoException | null, addresses: dns.LookupAddress[]) => void) => void;
 

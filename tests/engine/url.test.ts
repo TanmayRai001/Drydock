@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { acquireTarget, parseGitHubUrl, ShipcheckError } from "../../src/engine/fetch";
+import { acquireTarget, parseGitHubUrl, DrydockError } from "../../src/engine/fetch";
 
 describe("parseGitHubUrl", () => {
   it("accepts plain repo URLs and normalises suffixes", () => {
@@ -72,13 +72,13 @@ describe("parseGitHubUrl", () => {
 
 describe("acquireTarget", () => {
   it("rejects local paths unless local mode is enabled", async () => {
-    const prev = process.env.SHIPCHECK_ALLOW_LOCAL;
-    delete process.env.SHIPCHECK_ALLOW_LOCAL;
+    const prev = process.env.DRYDOCK_ALLOW_LOCAL;
+    delete process.env.DRYDOCK_ALLOW_LOCAL;
     try {
-      await assert.rejects(acquireTarget("/tmp"), (e: unknown) => e instanceof ShipcheckError && e.code === "local-not-allowed");
-      await assert.rejects(acquireTarget("file:///tmp"), (e: unknown) => e instanceof ShipcheckError && e.code === "invalid-target");
+      await assert.rejects(acquireTarget("/tmp"), (e: unknown) => e instanceof DrydockError && e.code === "local-not-allowed");
+      await assert.rejects(acquireTarget("file:///tmp"), (e: unknown) => e instanceof DrydockError && e.code === "invalid-target");
     } finally {
-      if (prev !== undefined) process.env.SHIPCHECK_ALLOW_LOCAL = prev;
+      if (prev !== undefined) process.env.DRYDOCK_ALLOW_LOCAL = prev;
     }
   });
 
@@ -88,10 +88,10 @@ describe("acquireTarget", () => {
     assert.equal(t.dir, "/tmp");
     await t.cleanup();
     await assert.rejects(acquireTarget("relative/path", { allowLocal: true }));
-    await assert.rejects(acquireTarget("/definitely/not/here", { allowLocal: true }), (e: unknown) => e instanceof ShipcheckError);
+    await assert.rejects(acquireTarget("/definitely/not/here", { allowLocal: true }), (e: unknown) => e instanceof DrydockError);
   });
 
   it("rejects invalid URLs before any network access", async () => {
-    await assert.rejects(acquireTarget("https://user:pw@github.com/a/b"), (e: unknown) => e instanceof ShipcheckError && e.code === "invalid-target");
+    await assert.rejects(acquireTarget("https://user:pw@github.com/a/b"), (e: unknown) => e instanceof DrydockError && e.code === "invalid-target");
   });
 });

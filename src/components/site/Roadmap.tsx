@@ -18,7 +18,7 @@ const NOW = [
 const NEXT = [
   {
     title: "Python support",
-    body: "The same rule families for Flask, Django and FastAPI apps. Today Shipcheck reads JavaScript and TypeScript only.",
+    body: "The same rule families for Flask, Django and FastAPI apps. Today Drydock reads JavaScript and TypeScript only.",
   },
   {
     title: "GitHub App",

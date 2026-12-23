@@ -1,4 +1,4 @@
-# Shipcheck design notes
+# Drydock design notes
 
 The landing page and the shared shell (Nav, Footer, Button, Logo) follow one small system. This file explains it so the /scan app and later pages can stay consistent.
 
@@ -60,7 +60,7 @@ All values live in `src/app/globals.css`. Names are a shared contract with the a
 - Landmarks: `header` (Nav), `main`, `footer`; every section is labelled by its h2. Heading levels go h1, h2, h3, h4 without skipping.
 - Controls are named by visible text. The repo form has a visible `<label>`. The mobile menu button exposes `aria-expanded` and `aria-controls`, moves focus into the menu, closes on Escape and returns focus to the button.
 - Tap targets are at least 44px (buttons, nav links, footer links, the replay control). Buttons go full width under 560px.
-- The hero app frame is a `<figure aria-label="Example Shipcheck report">` with a visually hidden one-paragraph summary; the visual UI is `aria-hidden`, and its fake controls are spans so nothing in the mock takes focus.
+- The hero app frame is a `<figure aria-label="Example Drydock report">` with a visually hidden one-paragraph summary; the visual UI is `aria-hidden`, and its fake controls are spans so nothing in the mock takes focus.
 - Text contrast is at least 4.5:1 everywhere, measured against the actual grounds (see Palette).
 
 ## Shared components

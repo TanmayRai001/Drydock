@@ -2,7 +2,7 @@
 //
 //   npm run build && npx next start -p 3000      # in one terminal
 //   node scripts/record-demo.cjs http://localhost:3000 /tmp/demo-out
-//   ffmpeg -i /tmp/demo-out/*.webm -c:v libx264 -crf 26 -pix_fmt yuv420p -movflags +faststart -an docs/demo/shipcheck-demo.mp4
+//   ffmpeg -i /tmp/demo-out/*.webm -c:v libx264 -crf 26 -pix_fmt yuv420p -movflags +faststart -an docs/demo/drydock-demo.mp4
 //
 // Needs Playwright with Chromium (resolved from a global install or NODE_PATH, as the e2e tests do)
 // and network access to github.com for the live NodeGoat scan. Captions are injected into the page.
@@ -42,7 +42,7 @@ const W = 1280, H = 720;
   // 1. Landing
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
   await wait(600);
-  await caption('Shipcheck: a free security check for JavaScript and TypeScript repos.');
+  await caption('Drydock: a free security check for JavaScript and TypeScript repos.');
   await wait(3800);
   await caption('Built for code you shipped fast with an AI assistant and only skimmed.');
   await wait(3200);

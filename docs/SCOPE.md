@@ -1,6 +1,6 @@
 > **Historical document.** This is the original scope, written before any code and kept as it was then. What was actually built, and every decision since, is in [DECISIONS.md](DECISIONS.md), [WALKTHROUGH.md](WALKTHROUGH.md) and the [limitations page](../src/app/limitations/page.tsx).
 
-# Shipcheck: Scope Document (v1)
+# Drydock: Scope Document (v1)
 
 *Working title. Check domain and GitHub name availability before committing. Alternatives: Preflight, Tripwire, Deadbolt.*
 

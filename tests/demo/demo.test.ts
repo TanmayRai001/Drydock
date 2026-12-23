@@ -30,7 +30,7 @@ describe("demo repo generator", () => {
   let result: ScanResult;
 
   before(async () => {
-    parent = mkdtempSync(path.join(tmpdir(), "shipcheck-demo-test-"));
+    parent = mkdtempSync(path.join(tmpdir(), "drydock-demo-test-"));
     a = makeDemoRepo(path.join(parent, "a"));
     b = makeDemoRepo(path.join(parent, "b"));
     result = await scanDirectory(a.dir, { label: DEMO_LABEL });
@@ -54,7 +54,7 @@ describe("demo repo generator", () => {
 
   it("uses a fake key that still matches the Stripe live pattern", () => {
     const key = demoStripeKey();
-    assert.match(key, /^sk_live_SHIPCHECKDEMO[A-Za-z0-9]{20}$/);
+    assert.match(key, /^sk_live_DRYDOCKDEMO[A-Za-z0-9]{20}$/);
   });
 
   it("finds the Stripe key that was deleted from .env but is still in history", () => {

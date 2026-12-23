@@ -237,7 +237,7 @@ export async function attachFixesAsync(files: SourceFile[], findings: Finding[],
   const notes: string[] = [];
   if (stats.skippedForTime > 0) notes.push(`Patch generation hit its time limit, so ${stats.skippedForTime} finding(s) got a fix prompt but no patch.`);
   if (stats.withheldSecret > 0) {
-    notes.push(`${stats.withheldSecret} verified patch(es) were not shown because the lines they change contain a secret, which Shipcheck never prints; use the fix prompt instead.`);
+    notes.push(`${stats.withheldSecret} verified patch(es) were not shown because the lines they change contain a secret, which Drydock never prints; use the fix prompt instead.`);
   }
   if (stats.errors > 0) notes.push(`Patch generation failed for ${stats.errors} finding(s); they still have a fix prompt.`);
   return { findings: out, notes, stats };
@@ -308,7 +308,7 @@ export function patchFromReplacement(finding: Finding, replacementCode: string, 
       before: ctx.code,
       after,
       diff: unifiedDiff(finding.file, ctx.code, after, ctx.startLine),
-      summary: `${source === "ai" ? "AI-proposed" : "Proposed"} rewrite of lines ${ctx.startLine}–${ctx.endLine}, re-checked by Shipcheck's rules.`,
+      summary: `${source === "ai" ? "AI-proposed" : "Proposed"} rewrite of lines ${ctx.startLine}–${ctx.endLine}, re-checked by Drydock's rules.`,
       followUps: [],
       verification,
     };

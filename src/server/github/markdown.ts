@@ -54,7 +54,7 @@ export function inlineCode(text: string, max = 400): string {
 }
 
 export function defaultTitle(n: number): string {
-  return `Fix ${n} security ${n === 1 ? "issue" : "issues"} found by Shipcheck`;
+  return `Fix ${n} security ${n === 1 ? "issue" : "issues"} found by Drydock`;
 }
 
 export function buildTitle(n: number, custom?: string): string {
@@ -101,7 +101,7 @@ function patchSection(p: ValidPatch, index: number, placement?: Placement): stri
   const rule = ruleLabel(p.ruleId);
   if (rule) out.push(`- **Rule:** ${rule}`);
   out.push(`- **What changed:** ${p.summary.trim() ? escapeMarkdown(p.summary, 600) : "See the diff for this file."}`);
-  const source = p.source === "ai" ? "drafted by an AI model" : "Shipcheck rule template";
+  const source = p.source === "ai" ? "drafted by an AI model" : "Drydock rule template";
   // The server re-ran these checks on the whole file at the base commit (src/engine/fix/recheck.ts);
   // the request's own verification flags and notes are not repeated here.
   out.push(`- **Verification:** parses ✅ · issue gone on re-scan ✅ · new issues in the file: 0 ✅ (${source}; re-checked on the whole file at the base commit)`);
@@ -120,8 +120,8 @@ export function buildBody(ctx: BodyContext): string {
   const n = ctx.patches.length;
   const head: string[] = [];
   head.push(
-    `Shipcheck found ${n} security ${n === 1 ? "issue" : "issues"} in this repository and prepared a fix for ${n === 1 ? "it" : "each"}. ` +
-      "Before opening this pull request, Shipcheck **re-scanned every patched file** as it is on the base commit: it still parses, the issue is no longer reported, and no new issue appeared in that file.",
+    `Drydock found ${n} security ${n === 1 ? "issue" : "issues"} in this repository and prepared a fix for ${n === 1 ? "it" : "each"}. ` +
+      "Before opening this pull request, Drydock **re-scanned every patched file** as it is on the base commit: it still parses, the issue is no longer reported, and no new issue appeared in that file.",
   );
   head.push("");
   head.push("> [!IMPORTANT]");
@@ -146,7 +146,7 @@ export function buildBody(ctx: BodyContext): string {
   const tail = [
     "",
     "---",
-    "<sub>Opened by Shipcheck with a GitHub token supplied for this one request. Shipcheck does not store tokens.</sub>",
+    "<sub>Opened by Drydock with a GitHub token supplied for this one request. Drydock does not store tokens.</sub>",
   ].join("\n");
 
   let body = head.join("\n");
@@ -173,7 +173,7 @@ export function buildCommitMessage(title: string, patches: ValidPatch[], placeme
     "",
     ...lines,
     "",
-    "Shipcheck re-scanned each patched file before committing: it parses, the issue is gone",
+    "Drydock re-scanned each patched file before committing: it parses, the issue is gone",
     "and no new finding appeared in the file.",
     "Review the changes and run your tests before merging.",
   ].join("\n");

@@ -9,15 +9,15 @@ import path from "node:path";
 import { analyzeCodeAsync, detectCode } from "./detectors/code";
 import { scanHistory } from "./detectors/history";
 import { detectSecrets, scrubFindings } from "./detectors/secrets";
-import { acquireTarget, runGit, ShipcheckError, type AcquireOptions } from "./fetch";
+import { acquireTarget, runGit, DrydockError, type AcquireOptions } from "./fetch";
 import { collectFiles } from "./files";
 import { attachFixesAsync } from "./fix";
 import { RULES } from "./rules/catalog";
 import { pickTop, scoreFindings, sortFindings } from "./score";
 import type { Finding, ScanContext, ScanOptions, ScanResult, ScanStage } from "./types";
 
-export { ShipcheckError } from "./fetch";
-export type { ShipcheckErrorCode } from "./fetch";
+export { DrydockError } from "./fetch";
+export type { DrydockErrorCode } from "./fetch";
 
 const DEFAULT_HISTORY_DEPTH = 20;
 /** Time the code checks may take before remaining files are skipped (with a note). */
@@ -43,7 +43,7 @@ function progress(opts: ScanOptions, stage: ScanStage, detail?: string): void {
 }
 
 function checkAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
+  if (signal?.aborted) throw new DrydockError("aborted", "The scan was cancelled.");
 }
 
 /** First line of an error message with absolute paths removed: notes are shown to the user. */
@@ -120,8 +120,8 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
   progress(opts, "files");
   checkAborted(signal);
   const collected = await collectFiles(dir, { maxFiles: opts.maxFiles, signal }).catch((e: unknown) => {
-    if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
-    throw new ShipcheckError("invalid-target", `The files could not be read (${errMessage(e)}).`);
+    if (signal?.aborted) throw new DrydockError("aborted", "The scan was cancelled.");
+    throw new DrydockError("invalid-target", `The files could not be read (${errMessage(e)}).`);
   });
   if (collected.truncated) notes.push(`Scan stopped at ${collected.files.length} files to stay within limits; some files were not checked.`);
   progress(opts, "files", `${collected.files.length} files`);
@@ -148,7 +148,7 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
       notes.push(...h.notes);
       findings.push(...knownRules(h.findings, "history", notes));
     } catch (e) {
-      if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
+      if (signal?.aborted) throw new DrydockError("aborted", "The scan was cancelled.");
       notes.push(`The git history check failed (${errMessage(e)}).`);
     }
   } else {
@@ -162,7 +162,7 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
   try {
     findings.push(...knownRules(await runCodeDetector(ctx, notes, secretLiterals, signal, opts.codeBudgetMs), "code", notes));
   } catch (e) {
-    if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
+    if (signal?.aborted) throw new DrydockError("aborted", "The scan was cancelled.");
     notes.push(`The code checks failed (${errMessage(e)}).`);
   }
 
@@ -184,7 +184,7 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
     listed = fixed.findings;
     notes.push(...fixed.notes);
   } catch (e) {
-    if (signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
+    if (signal?.aborted) throw new DrydockError("aborted", "The scan was cancelled.");
     notes.push(`Fix suggestions could not be prepared (${errMessage(e)}).`);
   }
   const { score, grade, deductions, counts } = scoreFindings(sorted);
@@ -220,8 +220,8 @@ export interface TargetScanOptions extends ScanOptions {
 }
 
 /**
- * Scans a public GitHub repo URL or, in local mode (SHIPCHECK_ALLOW_LOCAL=1),
- * an absolute directory. Throws ShipcheckError with a user-facing message for
+ * Scans a public GitHub repo URL or, in local mode (DRYDOCK_ALLOW_LOCAL=1),
+ * an absolute directory. Throws DrydockError with a user-facing message for
  * invalid targets, missing/private repos, timeouts, oversize repos and aborts.
  */
 export async function scanTarget(target: string, opts: TargetScanOptions = {}): Promise<ScanResult> {

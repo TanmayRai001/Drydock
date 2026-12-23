@@ -75,7 +75,7 @@ export function sanitizeFinding(v: unknown): Finding {
   const id = str(f.id, "finding.id", 64)!;
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Invalid('"finding.id" is invalid.');
   const ruleId = str(f.ruleId, "finding.ruleId", 64)!;
-  if (!Object.prototype.hasOwnProperty.call(RULES, ruleId)) throw new Invalid('"finding.ruleId" is not a Shipcheck rule.');
+  if (!Object.prototype.hasOwnProperty.call(RULES, ruleId)) throw new Invalid('"finding.ruleId" is not a Drydock rule.');
   const severity = f.severity as Severity;
   if (!SEVERITY_ORDER.includes(severity)) throw new Invalid('"finding.severity" is invalid.');
   const confidence = f.confidence === "high" ? "high" : "medium";

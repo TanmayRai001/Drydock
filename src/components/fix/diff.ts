@@ -518,8 +518,8 @@ export function combinedPatchText<T extends PatchLike>(
   return { text: sections.length ? head + sections.join("") : "", included, skipped };
 }
 
-/** Safe file name for a downloaded patch, e.g. "shipcheck-fix-routes-notes-ts-38.patch". */
+/** Safe file name for a downloaded patch, e.g. "drydock-fix-routes-notes-ts-38.patch". */
 export function patchFileName(patch: Pick<Patch, "file" | "startLine">): string {
   const base = patch.file.split("/").slice(-2).join("-").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "") || "file";
-  return `shipcheck-fix-${base}-${patch.startLine}.patch`;
+  return `drydock-fix-${base}-${patch.startLine}.patch`;
 }

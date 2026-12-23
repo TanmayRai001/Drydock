@@ -8,7 +8,7 @@ import { unifiedDiff, unifiedDiffFiles } from "../../src/engine/fix/diff";
 
 /** git diff --no-index output from the `---` line on, with git's function-context labels removed. */
 function gitDiff(a: string, b: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "shipcheck-diff-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "drydock-diff-"));
   try {
     writeFileSync(path.join(dir, "a"), a);
     writeFileSync(path.join(dir, "b"), b);
@@ -56,7 +56,7 @@ for (const [name, a, b] of SAMPLES) {
 test("diff output applies cleanly with git apply on random edits", () => {
   let seed = 7;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  const dir = mkdtempSync(path.join(tmpdir(), "shipcheck-apply-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "drydock-apply-"));
   try {
     for (let t = 0; t < 60; t++) {
       const a = Array.from({ length: 5 + Math.floor(rnd() * 30) }, () => `l${Math.floor(rnd() * 6)}`);

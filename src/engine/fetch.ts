@@ -20,7 +20,7 @@ import { GITHUB_URL_HINT as HINT, parseGitHubUrl } from "./github-url";
 // Errors
 // ---------------------------------------------------------------------------
 
-export type ShipcheckErrorCode =
+export type DrydockErrorCode =
   | "invalid-target"
   | "local-not-allowed"
   | "not-found"
@@ -31,11 +31,11 @@ export type ShipcheckErrorCode =
   | "clone-failed";
 
 /** An error whose `message` is safe and friendly enough to show to the user as-is. */
-export class ShipcheckError extends Error {
-  readonly code: ShipcheckErrorCode;
-  constructor(code: ShipcheckErrorCode, message: string) {
+export class DrydockError extends Error {
+  readonly code: DrydockErrorCode;
+  constructor(code: DrydockErrorCode, message: string) {
     super(message);
-    this.name = "ShipcheckError";
+    this.name = "DrydockError";
     this.code = code;
   }
 }
@@ -135,12 +135,12 @@ function killTree(pid: number | undefined): void {
 
 /**
  * Runs `git <SAFE_GIT_CONFIG> <args>` without a shell. Resolves with the exit
- * code and output; rejects only with ShipcheckError("aborted") or a spawn error.
+ * code and output; rejects only with DrydockError("aborted") or a spawn error.
  */
 export function runGit(args: string[], opts: RunGitOptions = {}): Promise<RunGitResult> {
   const { cwd, timeoutMs = 60_000, maxBytes = 16 * 1024 * 1024, signal, input } = opts;
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new ShipcheckError("aborted", "The scan was cancelled."));
+    if (signal?.aborted) return reject(new DrydockError("aborted", "The scan was cancelled."));
     const child = spawn("git", [...SAFE_GIT_CONFIG, ...args], {
       cwd,
       env: gitEnv() as NodeJS.ProcessEnv,
@@ -193,7 +193,7 @@ export function runGit(args: string[], opts: RunGitOptions = {}): Promise<RunGit
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
-      if (aborted) return reject(new ShipcheckError("aborted", "The scan was cancelled."));
+      if (aborted) return reject(new DrydockError("aborted", "The scan was cancelled."));
       if (spawnErr) return reject(spawnErr);
       resolve({ code, stdout: Buffer.concat(out).toString("utf8"), stderr: err, truncated, timedOut });
     };
@@ -257,26 +257,26 @@ export async function dirSize(dir: string, stopAt = Number.POSITIVE_INFINITY): P
   return total;
 }
 
-function friendlyCloneError(stderr: string): ShipcheckError {
+function friendlyCloneError(stderr: string): DrydockError {
   const s = stderr.toLowerCase();
   if (s.includes("repository not found") || s.includes("could not read username") || s.includes("authentication failed") || s.includes("terminal prompts disabled") || s.includes("returned error: 403") || s.includes("returned error: 404")) {
-    return new ShipcheckError("not-found", "We couldn't find that repository. It may be private, renamed or misspelled. Shipcheck can only scan public GitHub repositories.");
+    return new DrydockError("not-found", "We couldn't find that repository. It may be private, renamed or misspelled. Drydock can only scan public GitHub repositories.");
   }
   if (s.includes("could not resolve host") || s.includes("failed to connect") || s.includes("connection timed out") || s.includes("connection reset") || s.includes("unable to access")) {
-    return new ShipcheckError("network", "We couldn't reach GitHub to download the repository. Please try again in a moment.");
+    return new DrydockError("network", "We couldn't reach GitHub to download the repository. Please try again in a moment.");
   }
-  return new ShipcheckError("clone-failed", "Downloading the repository failed. Check the link and try again.");
+  return new DrydockError("clone-failed", "Downloading the repository failed. Check the link and try again.");
 }
 
 /** Shallow-clones a public GitHub repo into a fresh temp directory. */
 export async function cloneRepo(url: string, opts: CloneOptions = {}): Promise<CloneResult> {
   const parsed = parseGitHubUrl(url);
-  if (!parsed.ok) throw new ShipcheckError("invalid-target", parsed.message);
+  if (!parsed.ok) throw new DrydockError("invalid-target", parsed.message);
   const depth = Math.max(1, Math.min(200, Math.floor(opts.depth ?? 20)));
   const timeoutMs = opts.timeoutMs ?? 60_000;
   const maxBytes = opts.maxBytes ?? 150 * MB;
 
-  const base = await mkdtemp(path.join(tmpdir(), "shipcheck-"));
+  const base = await mkdtemp(path.join(tmpdir(), "drydock-"));
   const dir = path.join(base, "repo");
   let cleaned = false;
   const cleanup = async () => {
@@ -308,7 +308,7 @@ export async function cloneRepo(url: string, opts: CloneOptions = {}): Promise<C
 
   const deadline = Date.now() + timeoutMs;
   const timeoutError = () =>
-    new ShipcheckError("timeout", `Downloading the repository took longer than ${Math.max(1, Math.round(timeoutMs / 1000))} seconds, so we stopped. Very large repositories are not supported yet.`);
+    new DrydockError("timeout", `Downloading the repository took longer than ${Math.max(1, Math.round(timeoutMs / 1000))} seconds, so we stopped. Very large repositories are not supported yet.`);
   const git = (args: string[], cwd?: string, maxOut = 1024 * 1024) =>
     runGit(args, { cwd, timeoutMs: Math.max(1000, deadline - Date.now()), signal: ctrl.signal, maxBytes: maxOut }).catch((e: unknown) => {
       if (tooBig) throw tooLarge(maxBytes);
@@ -333,11 +333,11 @@ export async function cloneRepo(url: string, opts: CloneOptions = {}): Promise<C
       if (packBytes + workTreeBytes(tree.stdout) > maxBytes) throw tooLarge(maxBytes);
       // Millions of empty files cost nothing in bytes but a long checkout and walk.
       if (countEntries(tree.stdout) > MAX_TREE_ENTRIES) {
-        throw new ShipcheckError("too-large", `This repository has more than ${MAX_TREE_ENTRIES.toLocaleString("en-US")} files, which is over Shipcheck's limit.`);
+        throw new DrydockError("too-large", `This repository has more than ${MAX_TREE_ENTRIES.toLocaleString("en-US")} files, which is over Drydock's limit.`);
       }
       const co = await git(["checkout", "--quiet", "--force", "HEAD"], dir);
       if (co.timedOut) throw timeoutError();
-      if (co.code !== 0) throw new ShipcheckError("clone-failed", "Downloading the repository failed. Check the link and try again.");
+      if (co.code !== 0) throw new DrydockError("clone-failed", "Downloading the repository failed. Check the link and try again.");
     }
 
     const sizeBytes = await dirSize(base, maxBytes);
@@ -345,7 +345,7 @@ export async function cloneRepo(url: string, opts: CloneOptions = {}): Promise<C
     return { dir, sizeBytes, cleanup };
   } catch (e) {
     await cleanup().catch(() => undefined);
-    if (opts.signal?.aborted) throw new ShipcheckError("aborted", "The scan was cancelled.");
+    if (opts.signal?.aborted) throw new DrydockError("aborted", "The scan was cancelled.");
     throw e;
   } finally {
     clearInterval(watchdog);
@@ -377,8 +377,8 @@ export function workTreeBytes(lsTree: string): number {
   return total;
 }
 
-function tooLarge(maxBytes: number): ShipcheckError {
-  return new ShipcheckError("too-large", `This repository is larger than ${Math.max(1, Math.round(maxBytes / MB))} MB, which is over Shipcheck's size limit.`);
+function tooLarge(maxBytes: number): DrydockError {
+  return new DrydockError("too-large", `This repository is larger than ${Math.max(1, Math.round(maxBytes / MB))} MB, which is over Drydock's size limit.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +386,7 @@ function tooLarge(maxBytes: number): ShipcheckError {
 // ---------------------------------------------------------------------------
 
 export interface AcquireOptions extends CloneOptions {
-  /** Allow absolute local directories. Defaults to SHIPCHECK_ALLOW_LOCAL === "1". */
+  /** Allow absolute local directories. Defaults to DRYDOCK_ALLOW_LOCAL === "1". */
   allowLocal?: boolean;
 }
 
@@ -405,22 +405,22 @@ export function looksLikeLocalPath(target: string): boolean {
 }
 
 export async function acquireTarget(target: string, opts: AcquireOptions = {}): Promise<AcquiredTarget> {
-  const allowLocal = opts.allowLocal ?? process.env.SHIPCHECK_ALLOW_LOCAL === "1";
+  const allowLocal = opts.allowLocal ?? process.env.DRYDOCK_ALLOW_LOCAL === "1";
   const t = typeof target === "string" ? target.trim() : "";
 
   if (looksLikeLocalPath(t)) {
     if (!allowLocal) {
-      throw new ShipcheckError("local-not-allowed", "Local folders can only be scanned in local mode. " + HINT);
+      throw new DrydockError("local-not-allowed", "Local folders can only be scanned in local mode. " + HINT);
     }
-    if (!path.isAbsolute(t)) throw new ShipcheckError("invalid-target", "Use an absolute path for local scans.");
+    if (!path.isAbsolute(t)) throw new DrydockError("invalid-target", "Use an absolute path for local scans.");
     const st = await stat(t).catch(() => null);
-    if (!st || !st.isDirectory()) throw new ShipcheckError("invalid-target", "That local folder does not exist.");
+    if (!st || !st.isDirectory()) throw new DrydockError("invalid-target", "That local folder does not exist.");
     // Scanned in place: nothing to clean up.
     return { dir: path.resolve(t), label: path.resolve(t), isLocal: true, cleanup: async () => undefined };
   }
 
   const parsed = parseGitHubUrl(t);
-  if (!parsed.ok) throw new ShipcheckError("invalid-target", parsed.message);
+  if (!parsed.ok) throw new DrydockError("invalid-target", parsed.message);
   const clone = await cloneRepo(parsed.cloneUrl, opts);
   return { dir: clone.dir, label: parsed.webUrl, isLocal: false, cleanup: clone.cleanup };
 }

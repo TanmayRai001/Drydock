@@ -88,7 +88,7 @@ export function FindingItem({ finding: f, expanded, fixed = false, onToggle }: P
               <ul className={styles.notes}>
                 {f.confidence === "medium" && (
                   <li>
-                    <strong>Needs review.</strong> The pattern matched, but Shipcheck couldn&apos;t confirm every condition.
+                    <strong>Needs review.</strong> The pattern matched, but Drydock couldn&apos;t confirm every condition.
                     Check that untrusted input can really reach this line.
                   </li>
                 )}

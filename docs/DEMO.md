@@ -34,7 +34,7 @@ With the fix engine, seven findings get a verified rule patch: SQL (`$1` placeho
 The secrets get none by design (the fix is to rotate the key), and the JWT patch is withheld because the line
 it changes holds the secret itself; those findings get the written fix and a fix prompt.
 
-The fake key is built at runtime (`"sk_" + "live_" + "SHIPCHECKDEMO" + seeded letters`). It matches the
+The fake key is built at runtime (`"sk_" + "live_" + "DRYDOCKDEMO" + seeded letters`). It matches the
 Stripe pattern so the detectors fire, but it is not a key and it never appears literally in this repository.
 
 ## Rebuilding the stored example reports
@@ -60,12 +60,12 @@ landing page's diff section (`src/components/site/VerifiedFix.tsx`) still matche
 ## The 90-second video
 
 Set up before recording: `npm run build && npm start`, a 1440x900 browser window, zoom 100%, the landing page
-open at the top. Leave `SHIPCHECK_ALLOW_LOCAL` off; the video shows hosted mode. Rehearse once so the stored
+open at the top. Leave `DRYDOCK_ALLOW_LOCAL` off; the video shows hosted mode. Rehearse once so the stored
 report is cached.
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 to 0:10 | Landing page, hero. Hover the report mock. | "AI tools write code faster than people read it. Shipcheck is a security check for that code: paste a GitHub repo, get the few things to fix first, in plain English." |
+| 0:00 to 0:10 | Landing page, hero. Hover the report mock. | "AI tools write code faster than people read it. Drydock is a security check for that code: paste a GitHub repo, get the few things to fix first, in plain English." |
 | 0:10 to 0:20 | Scroll to the history timeline and let it play. | "It reads the last 20 commits too. A key you deleted is still in history, so it tells you to rotate it, not just delete it." |
 | 0:20 to 0:30 | Scroll to the diff section. Point at "Verified: re-scan clean". | "When a rule has a fix template it writes the patch, then scans the patched file again. You only see the diff if the bug is gone and nothing new appeared." |
 | 0:30 to 0:35 | Click **View an example report** in the hero (or "Open the demo report"). | "This is a demo app I generated to be insecure: ten commits, a Stripe key added and then removed." |

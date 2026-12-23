@@ -53,7 +53,7 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readScanBody(request);
   if (!body.ok) return errorResponse(body.status, errorEvent("bad_request", undefined, body.reason));
 
-  const check = validateTarget(body.target, process.env.SHIPCHECK_ALLOW_LOCAL === "1");
+  const check = validateTarget(body.target, process.env.DRYDOCK_ALLOW_LOCAL === "1");
   if (!check.ok) return errorResponse(400, errorEvent("invalid_url", undefined, check.reason));
 
   if (!slots.accepting) return errorResponse(503, errorEvent("busy", 60));

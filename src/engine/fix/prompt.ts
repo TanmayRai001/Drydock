@@ -88,6 +88,6 @@ export function buildFixPrompt(f: Finding, redact: (s: string) => string = (s) =
     `Constraints: keep the existing behaviour for valid input; change as little code as possible; ${CONSTRAINT[f.ruleId] ?? "don't add dependencies unless necessary."} Don't paste any secret values into code, comments or chat.`,
   );
   lines.push("");
-  lines.push("When done, verify by re-running Shipcheck on the repository and checking that this finding is gone and no new ones appeared.");
+  lines.push("When done, verify by re-running Drydock on the repository and checking that this finding is gone and no new ones appeared.");
   return lines.join("\n");
 }

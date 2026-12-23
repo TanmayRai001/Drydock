@@ -1,5 +1,5 @@
 /**
- * Builds the Shipcheck demo repository: a small "AI-built" notes app (Express API plus a little
+ * Builds the Drydock demo repository: a small "AI-built" notes app (Express API plus a little
  * Next.js front end) with a handful of seeded security bugs and a git history in which a Stripe
  * live key is committed and later "removed".
  *
@@ -9,9 +9,9 @@
  * on every run with the same git object format. Nothing is installed, built or executed: the
  * package.json lists dependencies only so the code reads like a real project.
  *
- * The fake Stripe key is built at runtime from a seeded PRNG ("sk_" + "live_" + "SHIPCHECKDEMO"
+ * The fake Stripe key is built at runtime from a seeded PRNG ("sk_" + "live_" + "DRYDOCKDEMO"
  * + random letters). It matches the detector's pattern but is not a real key, and it never
- * appears literally in this file or anywhere else in the Shipcheck repository.
+ * appears literally in this file or anywhere else in the Drydock repository.
  *
  * Seeded bugs (rule id → file):
  *   secret.history         .env added in commit 3, deleted in commit 7 (Stripe live key)
@@ -50,7 +50,7 @@ function seeded(n: number, seed: number): string {
 
 /** The fake Stripe live key committed in commit 3. Obviously fake body, still matches the pattern. */
 export function demoStripeKey(): string {
-  return "sk" + "_live_" + "SHIPCHECKDEMO" + seeded(20, 2026);
+  return "sk" + "_live_" + "DRYDOCKDEMO" + seeded(20, 2026);
 }
 
 /** The JWT signing secret hardcoded in server/auth.ts. */

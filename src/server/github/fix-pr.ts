@@ -8,7 +8,7 @@ import { FIX_PR_LIMITS, type FixPrSuccess } from "./protocol";
 import type { FixPrInput, ValidPatch } from "./validate";
 
 /**
- * Open a pull request with Shipcheck's verified patches.
+ * Open a pull request with Drydock's verified patches.
  *
  *   1. GET the repository: default branch, push permission, archived flag.
  *   2. Resolve the base: head commit of the default branch, and its tree.
@@ -16,7 +16,7 @@ import type { FixPrInput, ValidPatch } from "./validate";
  *      contents API) and apply the patches in memory. Any mismatch is a conflict, and at this
  *      point nothing has been written to the repository.
  *   4. Write: one blob per file, one tree on top of the base tree, one commit.
- *   5. Create the branch shipcheck/fix-<shortsha>-<timestamp> pointing at that commit. The
+ *   5. Create the branch drydock/fix-<shortsha>-<timestamp> pointing at that commit. The
  *      branch therefore never exists without the full commit (no half-written branch).
  *   6. Open the pull request. If that fails, the branch is deleted (best effort).
  */
@@ -70,7 +70,7 @@ interface ContentInfo {
 }
 
 function unexpected(): never {
-  throw new FixPrError("github_error", "GitHub sent a response Shipcheck did not expect. Nothing was changed. Please try again.");
+  throw new FixPrError("github_error", "GitHub sent a response Drydock did not expect. Nothing was changed. Please try again.");
 }
 
 /** Map anything a GitHub call threw onto our error codes, with a message safe to show. */
@@ -82,7 +82,7 @@ export function mapGitHubError(err: unknown, step: Step): FixPrError {
   if (err.status === 0) {
     return new FixPrError(
       "github_error",
-      err.timedOut ? "GitHub took too long to answer, so Shipcheck stopped. Please try again." : "Shipcheck couldn't reach GitHub. Please try again in a moment.",
+      err.timedOut ? "GitHub took too long to answer, so Drydock stopped. Please try again." : "Drydock couldn't reach GitHub. Please try again in a moment.",
     );
   }
   if (err.rateLimited) {
@@ -93,7 +93,7 @@ export function mapGitHubError(err: unknown, step: Step): FixPrError {
     );
   }
   if (err.status >= 300 && err.status < 400) {
-    return new FixPrError("github_error", "GitHub answered with a redirect that Shipcheck does not follow. If the repository was renamed or moved, use its new address.");
+    return new FixPrError("github_error", "GitHub answered with a redirect that Drydock does not follow. If the repository was renamed or moved, use its new address.");
   }
   switch (err.status) {
     case 401:
@@ -151,7 +151,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 export function branchName(headSha: string, now: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   const ts = `${now.getUTCFullYear()}${p(now.getUTCMonth() + 1)}${p(now.getUTCDate())}${p(now.getUTCHours())}${p(now.getUTCMinutes())}${p(now.getUTCSeconds())}`;
-  return `shipcheck/fix-${headSha.slice(0, 7)}-${ts}`;
+  return `drydock/fix-${headSha.slice(0, 7)}-${ts}`;
 }
 
 function decodeFile(info: ContentInfo, file: string): string {
@@ -159,18 +159,18 @@ function decodeFile(info: ContentInfo, file: string): string {
   if (Array.isArray(info)) throw new FixPrError("conflict", `${name} is now a folder, not a file. Scan the repository again.`);
   if (info.type !== "file") throw new FixPrError("conflict", `${name} is no longer a regular file (it may be a symlink or submodule). Scan the repository again.`);
   if (typeof info.size === "number" && info.size > FIX_PR_LIMITS.maxFileBytes) {
-    throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Shipcheck will patch.`);
+    throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Drydock will patch.`);
   }
   if (info.encoding !== "base64" || typeof info.content !== "string") {
-    throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Shipcheck will patch.`);
+    throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Drydock will patch.`);
   }
   const bytes = Buffer.from(info.content.replace(/\s+/g, ""), "base64");
-  if (bytes.byteLength > FIX_PR_LIMITS.maxFileBytes) throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Shipcheck will patch.`);
+  if (bytes.byteLength > FIX_PR_LIMITS.maxFileBytes) throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Drydock will patch.`);
   try {
     // ignoreBOM keeps a byte-order mark in the string so it is written back unchanged.
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    throw new FixPrError("conflict", `${name} is not a UTF-8 text file, so Shipcheck can't patch it.`);
+    throw new FixPrError("conflict", `${name} is not a UTF-8 text file, so Drydock can't patch it.`);
   }
 }
 
@@ -189,7 +189,7 @@ export async function createFixPr(input: FixPrInput, deps: FixPrDeps = {}): Prom
     return await run(gh, input, deps, signal);
   } catch (err) {
     if (overall.signal.aborted && !(err instanceof FixPrError && err.code !== "github_error")) {
-      throw new FixPrError("github_error", "Opening the pull request took longer than a minute, so Shipcheck stopped. Nothing was opened. Please try again.");
+      throw new FixPrError("github_error", "Opening the pull request took longer than a minute, so Drydock stopped. Nothing was opened. Please try again.");
     }
     throw err;
   } finally {
@@ -211,7 +211,7 @@ async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps, signal?
   if (info.permissions && info.permissions.push === false) {
     throw new FixPrError(
       "forbidden",
-      "This token can read the repository but can't push to it. Shipcheck opens pull requests only on repositories you can push to; it does not fork repositories in this version.",
+      "This token can read the repository but can't push to it. Drydock opens pull requests only on repositories you can push to; it does not fork repositories in this version.",
     );
   }
 
@@ -236,7 +236,7 @@ async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps, signal?
     if (e.type !== "blob" || (e.mode !== "100644" && e.mode !== "100755")) {
       throw new FixPrError("conflict", `${name} is not a regular file on the default branch (it may be a symlink or submodule).`);
     }
-    if (e.size > FIX_PR_LIMITS.maxFileBytes) throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Shipcheck will patch.`);
+    if (e.size > FIX_PR_LIMITS.maxFileBytes) throw new FixPrError("bad_request", `${name} is larger than 1 MB, which is more than Drydock will patch.`);
   }
 
   const placements = new Map<string, Placement>();

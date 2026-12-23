@@ -6,7 +6,7 @@ import { isIP } from "node:net";
  * X-Forwarded-For is a comma-separated list that every proxy appends to. The left-most
  * entry is the original client, but a client can send its own X-Forwarded-For, so the
  * left-most entry is only trustworthy when the edge proxy replaces the header (most
- * hosting platforms do). Set SHIPCHECK_PROXY_HOPS=N when N trusted proxies append to the
+ * hosting platforms do). Set DRYDOCK_PROXY_HOPS=N when N trusted proxies append to the
  * header instead: the key is then taken N entries from the right, which a client cannot forge.
  *
  * Entries that are not valid IP addresses are ignored. IPv6 addresses are reduced to their
@@ -15,7 +15,7 @@ import { isIP } from "node:net";
  * one "unknown" bucket, which errs on the side of limiting.
  */
 export function clientKey(headers: Headers): string {
-  const hops = Math.max(0, Math.min(10, Number.parseInt(process.env.SHIPCHECK_PROXY_HOPS ?? "0", 10) || 0));
+  const hops = Math.max(0, Math.min(10, Number.parseInt(process.env.DRYDOCK_PROXY_HOPS ?? "0", 10) || 0));
   const xff = (headers.get("x-forwarded-for") ?? "")
     .split(",")
     .map((s) => s.trim())

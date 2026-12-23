@@ -40,11 +40,11 @@ export interface AiFixResult {
 }
 
 export const NOTES = {
-  none: "AI is turned off. The finding's explanation and fix prompt above come from Shipcheck's own rules.",
-  noContext: "Shipcheck didn't capture a code region for this finding, so there is nothing for the AI to rewrite. Use the fix prompt instead.",
+  none: "AI is turned off. The finding's explanation and fix prompt above come from Drydock's own rules.",
+  noContext: "Drydock didn't capture a code region for this finding, so there is nothing for the AI to rewrite. Use the fix prompt instead.",
   unverified: "The AI's patch didn't pass verification, so it isn't shown.",
-  dismissive: "The AI's explanation questioned the finding itself, so it was dropped. Detection is decided by Shipcheck's rules, not the AI.",
-  redacted: "This code contains a secret that Shipcheck redacted, so an AI patch couldn't match your real file. Rotate the key and use the fix prompt instead.",
+  dismissive: "The AI's explanation questioned the finding itself, so it was dropped. Detection is decided by Drydock's rules, not the AI.",
+  redacted: "This code contains a secret that Drydock redacted, so an AI patch couldn't match your real file. Rotate the key and use the fix prompt instead.",
 } as const;
 
 /** Seam for tests: the patch engine's builder/verifier. Production code never reassigns it. */

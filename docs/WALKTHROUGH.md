@@ -1,10 +1,10 @@
-# Shipcheck: a learning walkthrough
+# Drydock: a learning walkthrough
 
-This guide explains how Shipcheck works, why it was built this way, and how to talk about it. It is
+This guide explains how Drydock works, why it was built this way, and how to talk about it. It is
 written for the person presenting the project: you should come out of it able to explain every part
 in an interview, and to rebuild or extend it.
 
-Shipcheck was built with AI coding agents, directed and reviewed by you. Nothing here asks you to
+Drydock was built with AI coding agents, directed and reviewed by you. Nothing here asks you to
 pretend otherwise. What interviewers care about is whether you understand the system, can defend its
 decisions and know its limits. This guide gets you there, as long as you open the code next to it.
 
@@ -71,7 +71,7 @@ built for security teams: heavy to set up, noisy, and they rarely say what to fi
 minutes to understand the project. (The original scope document, written before any code, is
 [SCOPE.md](SCOPE.md); what changed since is recorded in [DECISIONS.md](DECISIONS.md).)
 
-**What it does.** You paste a public GitHub URL. Shipcheck clones it safely, reads the JS/TS and
+**What it does.** You paste a public GitHub URL. Drydock clones it safely, reads the JS/TS and
 config files, and reports:
 
 - leaked secrets, including keys deleted from the code but still in the last 20 commits;
@@ -80,7 +80,7 @@ config files, and reports:
 - weak JWT, session, CORS and password-hash setup;
 - a score out of 100 with every deduction listed, and the three findings to fix first;
 - a plain-English explanation for each finding, a fix prompt to paste into your own AI tool, and,
-  where a template exists, a **verified patch**: a diff Shipcheck applied to a copy and re-scanned.
+  where a template exists, a **verified patch**: a diff Drydock applied to a copy and re-scanned.
 
 Optional extras: an AI layer that rewrites explanations and drafts patches (re-verified), and
 Fix PR, which opens the patches as a pull request on a repository you can push to.
@@ -179,7 +179,7 @@ happens before anything expensive:
 | Rate-limit key from the client address | `clientKey` in `src/server/scan/client-key.ts` | Forged `X-Forwarded-For` ([D23]) |
 | 30 requests per client per 10 minutes, even invalid ones | `SlidingWindowLimiter` in `src/server/scan/limits.ts` | Request floods |
 | JSON only, body read with a hard 2 KB cap | `readScanBody` in `src/server/scan/body.ts` | Huge bodies, including ones with a lying `Content-Length` |
-| Target validated again on the server | `validateTarget` in `src/server/scan/validate-target.ts` | Anything the browser check missed; local paths unless `SHIPCHECK_ALLOW_LOCAL=1` |
+| Target validated again on the server | `validateTarget` in `src/server/scan/validate-target.ts` | Anything the browser check missed; local paths unless `DRYDOCK_ALLOW_LOCAL=1` |
 | 5 scans per client and 60 overall per 10 minutes | the two other limiters, `LIMITS` in `src/server/scan/protocol.ts` | Abuse, and the case where the per-client key is forged |
 
 The target is validated **before** a rate-limit slot or scanner slot is used, so bad input can't
@@ -372,7 +372,7 @@ or Markdown output. Test secrets are generated at run time from a seeded generat
 ### 5b. Git history hunting
 
 **The idea ([D8]).** Deleting a file in a new commit does not erase it from old commits. Anyone with
-a clone can run `git show <old-sha>:.env`. Developers often believe a deleted key is safe. Shipcheck
+a clone can run `git show <old-sha>:.env`. Developers often believe a deleted key is safe. Drydock
 reports exactly that case, and only that case: keys still in the code are already reported by the
 secret rules, so reporting them twice would be noise.
 
@@ -408,8 +408,8 @@ but is still in git history" (`.env:4`, evidence `sk_l••••••••�
 ".env with real credentials was deleted but is still in git history". Their fix prompt starts with
 "Rotate/revoke this key first", because no code change un-leaks a key ([D16]).
 
-The fake key is built at run time (`"sk" + "_live_" + "SHIPCHECKDEMO" + seeded letters`), so it never
-appears literally in the Shipcheck repository.
+The fake key is built at run time (`"sk" + "_live_" + "DRYDOCKDEMO" + seeded letters`), so it never
+appears literally in the Drydock repository.
 
 ### 5c. ASTs, Babel and intra-function taint
 
@@ -489,7 +489,7 @@ The unit test `tests/code/injection.test.ts` shows a longer flow, with pass step
 `escapeHtml`, `basename` and others in `SAFE_CALLS`) make a value safe. `encodeURIComponent` clears
 taint for some sink contexts only (`ENCODERS`). Passing a value to a validation-looking call
 (`isInt(id)`, `re.test(x)`, `allow.includes(url)`, `noteGuards` in `analyzer.ts:464`) lowers
-confidence to `medium` but does not remove the finding: Shipcheck can't check that the validation is
+confidence to `medium` but does not remove the finding: Drydock can't check that the validation is
 correct. `allowed.includes(x) ? x : "default"` is treated as an allow-list and clears it.
 
 **Why only inside one function ([D5]).** Following values across functions and files is what
@@ -568,10 +568,10 @@ mistake don't crowd out a different critical one. For the demo that gives the sh
 
 `buildPatch` (`src/engine/fix/index.ts:128`) then refuses patches whose region is over 200 lines or
 20 KB (the Fix PR limit, review T8), and withholds a patch whose changed lines contain a secret: the
-patch's `before` would have to show the secret, and Shipcheck never prints one. The demo's JWT patch
+patch's `before` would have to show the secret, and Drydock never prints one. The demo's JWT patch
 is withheld for exactly this reason (the scan notes say so).
 
-**What "verified" proves:** the patched code parses, Shipcheck's own rules no longer report this
+**What "verified" proves:** the patched code parses, Drydock's own rules no longer report this
 issue, and they report nothing new in that file.
 
 **What it does not prove:** that the app still behaves the same; that TypeScript still type-checks;
@@ -627,7 +627,7 @@ metadata service at `169.254.169.254`. A user-supplied base URL is exactly that 
 1. `validateRemoteBaseUrl` (`net.ts:154`): `https` on port 443 only, a DNS name (no IP literal in any
    notation, since WHATWG URL parsing already normalises `2130706433` or `0x7f.1` to dotted form), no
    user name or password, no `localhost` or internal suffixes, no query or fragment, and only hosts in
-   `SHIPCHECK_AI_HOSTS` when it is set.
+   `DRYDOCK_AI_HOSTS` when it is set.
 2. `createSafeLookup` (`net.ts:202`) replaces the socket's DNS lookup. If **any** resolved address is
    private, loopback, link-local, carrier-grade NAT, multicast or reserved (`V4_BLOCKED`, plus IPv6
    forms), the connection is refused. Because the check runs inside the connection's own lookup, the
@@ -638,7 +638,7 @@ metadata service at `169.254.169.254`. A user-supplied base URL is exactly that 
 The round-2 review ran 21 bypass attempts against this (`tests/review2/ssrf.test.ts`) and found none.
 
 **Keys.** A key is used for one request: never stored, logged, put in a cookie or returned. Errors
-are reduced to Shipcheck's own message plus at most 180 scrubbed characters of the provider's text.
+are reduced to Drydock's own message plus at most 180 scrubbed characters of the provider's text.
 The browser keeps AI settings in `sessionStorage` without the key (`FixContext.tsx`). The Anthropic
 provider uses the official SDK with a fixed base URL and the key passed explicitly, so server
 environment variables such as `ANTHROPIC_BASE_URL` or `ANTHROPIC_API_KEY` are never read
@@ -653,7 +653,7 @@ Full detail is in [FIX-PR.md](FIX-PR.md). The shape, from `createFixPr`
    most 50 patches, 20 KB each, relative paths with no `..` or `.git`, a known non-secret `ruleId`,
    no two that change the same lines (`mergePatches`, `src/engine/fix/merge.ts`), a token matching `[A-Za-z0-9_.-]{20,255}` (so it can't inject a header).
 2. **Read the repository**: default branch, push permission, archived flag. No push permission means
-   403; Shipcheck doesn't fork.
+   403; Drydock doesn't fork.
 3. **Resolve the base commit and tree**, then read each touched file through the contents API.
 4. **Apply** (`applyPatchesToFile`, `src/server/github/apply.ts`): replace by line range if the lines
    still match `before`, otherwise by an exact, unique match of `before` anywhere in the file (code
@@ -667,7 +667,7 @@ Full detail is in [FIX-PR.md](FIX-PR.md). The shape, from `createFixPr`
 
 **Why step 5 exists.** The round-2 review found that the first version trusted the browser's
 `verified: true`. Anyone could send arbitrary code marked as verified and get a pull request whose
-body said Shipcheck had verified it (review R1). The lesson: a flag that arrives from a client is a
+body said Drydock had verified it (review R1). The lesson: a flag that arrives from a client is a
 claim, not a fact.
 
 **Why the branch is created last ([D18]).** The branch never exists without its full commit, and the
@@ -698,7 +698,7 @@ defence in one place.
 | Make the result huge | 25 findings per rule per file, 500 listed, 20 KB patches | [D22], review S5, T8 |
 | Inject into the Markdown export or terminal | Long-enough backtick fences; control characters replaced in the CLI | `markdown.ts`, `scripts/scan.ts` |
 | Inject instructions into the AI | Random-marker data blocks, strict reply parsing, re-verification | 5f |
-| Leak its own secrets through Shipcheck's output | Redaction at the source plus the final `scrubFindings` pass | [D7], 5a |
+| Leak its own secrets through Drydock's output | Redaction at the source plus the final `scrubFindings` pass | [D7], 5a |
 
 **The ReDoS lesson in detail.** ReDoS (regular expression denial of service) happens when a pattern
 can match the same text in very many ways, and the regex engine tries them all before failing. The
@@ -735,7 +735,7 @@ The fixes, in order of preference:
 | **Suspense around search params** | `src/app/scan/page.tsx` | `ScanRoute` reads `?repo=` and `?example=` with `useSearchParams`. Wrapping it in `<Suspense>` lets the nav, footer and frame prerender while that part renders in the browser. |
 | **Route handlers** | `src/app/api/*/route.ts` | Export `GET`/`POST` functions that take a Web `Request` and return a `Response`. They run on Node.js, which the engine needs (`child_process`, `node:https`). `maxDuration` is set per route. |
 | **Cache Components and `connection()`** | `next.config.ts` (`cacheComponents: true`), `src/app/api/health/route.ts`, `src/app/api/ai-status/route.ts` | With Cache Components, a `GET` handler that reads no request data is prerendered at build time. `await connection()` tells Next.js to wait for a real request. Without it, `/api/ai-status` reported the *build machine's* settings (review R4). `tests/review2/routes-dynamic.test.ts` checks every API `GET` calls it. |
-| **Metadata** | `src/app/layout.tsx` (`metadata`, `viewport`, title template `%s · Shipcheck`), per-page `metadata`, `src/app/opengraph-image.tsx` (`ImageResponse`) | Titles, descriptions and the social preview image, generated by the framework. |
+| **Metadata** | `src/app/layout.tsx` (`metadata`, `viewport`, title template `%s · Drydock`), per-page `metadata`, `src/app/opengraph-image.tsx` (`ImageResponse`) | Titles, descriptions and the social preview image, generated by the framework. |
 | **Error boundary file** | `src/app/scan/error.tsx` | Catches rendering errors under `/scan`, focuses its heading, never shows error details. |
 | **Fonts** | `next/font/google` in `layout.tsx` | Geist is downloaded at build time and self-hosted, so browsers never contact Google and the CSP stays `font-src 'self'`. |
 | **CSS Modules and design tokens** | `*.module.css` next to each component; tokens in `src/app/globals.css` | Class names are scoped per file. Colours, spacing, radii and durations are CSS variables (`--bg`, `--accent`, `--sev-critical`, `--s-1`…), documented in [DESIGN.md](DESIGN.md) ([D11]). |
@@ -841,7 +841,7 @@ positive found this way became a rule change plus a regression test in `tests/co
 
 1. `deps` (`node:22-slim`): `npm ci --ignore-scripts`. No dependency install script runs during
    the build.
-2. `build`: `npm run build` with `SHIPCHECK_STANDALONE=1`, which makes `next.config.ts` set
+2. `build`: `npm run build` with `DRYDOCK_STANDALONE=1`, which makes `next.config.ts` set
    `output: "standalone"`. Next.js then writes `.next/standalone`: a `server.js` plus only the files
    and dependencies the server actually uses. This took the image from about 1 GB to about 420 MB
    (round 2).
@@ -857,7 +857,7 @@ build context, so no secret can be baked in.
 
 **`NEXT_PUBLIC_*` build arguments.** Variables starting with `NEXT_PUBLIC_` are copied into the
 JavaScript sent to browsers when `next build` runs. Setting them later with `docker run -e` does
-nothing, so `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_SHIPCHECK_REPO_URL` are `--build-arg`s. (The same
+nothing, so `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_DRYDOCK_REPO_URL` are `--build-arg`s. (The same
 mechanism is why `secret.client-exposed` exists: a secret under that prefix ships to every visitor.)
 
 **`/api/health`** returns `{"status":"ok","git":true}`, or 503 with `"degraded"` if `git` is missing.
@@ -878,9 +878,9 @@ and a writable temp folder, which rules out most serverless free tiers. Options:
 only safe place for local mode), a container host with a free tier, or a free VM. Run **one
 instance**: rate limits and the scan queue live in process memory.
 
-**Environment variables to know:** `SHIPCHECK_PROXY_HOPS` (set it to the number of proxies in front,
-usually 1, or the per-client limits mean nothing), `SHIPCHECK_AI_HOSTS` or
-`SHIPCHECK_ALLOW_BYO_KEY=0` on a public server, and **never** `SHIPCHECK_ALLOW_LOCAL` on a public
+**Environment variables to know:** `DRYDOCK_PROXY_HOPS` (set it to the number of proxies in front,
+usually 1, or the per-client limits mean nothing), `DRYDOCK_AI_HOSTS` or
+`DRYDOCK_ALLOW_BYO_KEY=0` on a public server, and **never** `DRYDOCK_ALLOW_LOCAL` on a public
 server (it lets anyone read folders on it). The full table is in the README and DEPLOY.md.
 
 ---
@@ -1020,7 +1020,7 @@ measured" is true for you personally.
 
 ### 30-second pitch
 
-"Shipcheck is a security pre-flight check for JavaScript and TypeScript repos, aimed at people
+"Drydock is a security pre-flight check for JavaScript and TypeScript repos, aimed at people
 shipping AI-written code. You paste a GitHub URL; it clones the repo safely, finds leaked keys
 (including ones deleted but still in git history), injection and risky config, and tells you the three
 things to fix first in plain English. Detection is deterministic, built on Babel syntax trees with
@@ -1039,7 +1039,7 @@ built it with AI coding agents: my job was scoping, directing, reviewing and ver
 3. **How it works (30 s).** Open the SQL finding. "Each file is parsed into a syntax tree. The rules
    track request input through variables to dangerous calls inside a function; here `req.params.id`
    goes into `pool.query`. The patch below switches to a `$1` parameter, and it's shown because
-   Shipcheck applied it to a copy and re-scanned: it parses, the finding's gone, nothing new."
+   Drydock applied it to a copy and re-scanned: it parses, the finding's gone, nothing new."
 4. **Safety (20 s).** "Scanned repos are hostile input. Nothing is run. git runs with hooks off, no
    symlinks, no inherited credentials, and the work tree is sized before checkout. Secrets are redacted
    inside the engine, with a final pass that re-checks every finding."
@@ -1051,7 +1051,7 @@ built it with AI coding agents: my job was scoping, directing, reviewing and ver
 
 ### Resume bullets (true numbers only)
 
-- Built Shipcheck, a security scanner for JS/TS repositories (TypeScript, Next.js 16, Babel AST
+- Built Drydock, a security scanner for JS/TS repositories (TypeScript, Next.js 16, Babel AST
   analysis), achieving **85.3% precision (29 of 34 findings)** on OWASP NodeGoat, DVNA and OWASP Juice
   Shop, with 17 of 19 high-confidence findings correct.
 - Designed a patch engine that shows a fix only after re-scanning the patched code; all **38** patches
@@ -1071,7 +1071,7 @@ If you use these, be ready for the follow-up question on each number.
 Three reasons, in [D3]: Semgrep's rule registry wasn't reachable from the build environment, so I'd
 have been writing my own rules anyway; a pure-Node engine runs on free hosts that can't install
 Python or extra binaries; and owning the engine was the learning goal. The honest trade-off: Semgrep
-has far more rules and better cross-file analysis. Shipcheck's angle is different: fewer findings,
+has far more rules and better cross-file analysis. Drydock's angle is different: fewer findings,
 ranked, explained, with verified patches. Wrapping Semgrep as an extra detector is a reasonable
 future step.
 
@@ -1145,7 +1145,7 @@ the client can handle events as they arrive.
 Sliding-window counters in memory, per client and global, plus a semaphore of 2 concurrent scans. Weak
 points: it's per process, so you must run one instance; and the client key comes from
 `X-Forwarded-For`, which is only trustworthy if you configure how many proxies are in front
-(`SHIPCHECK_PROXY_HOPS`). The global cap bounds damage either way. With more time: a shared store such
+(`DRYDOCK_PROXY_HOPS`). The global cap bounds damage either way. With more time: a shared store such
 as Redis.
 
 **15. What is SSRF and how did you prevent it?**
@@ -1208,12 +1208,12 @@ store, and keep the web tier stateless.
 | Term | Meaning |
 |---|---|
 | **AST** (abstract syntax tree) | The tree a parser builds from source code: calls, variables, literals as nodes. Rules walk it instead of matching text. |
-| **Babel** | A JavaScript toolchain. Shipcheck uses only `@babel/parser` (and `@babel/types` for node helpers) to build ASTs for JS, TS and JSX. |
+| **Babel** | A JavaScript toolchain. Drydock uses only `@babel/parser` (and `@babel/types` for node helpers) to build ASTs for JS, TS and JSX. |
 | **Taint analysis** | Tracking attacker-controlled values from where they enter to where they are used. |
 | **Source / pass / sink** | Where input enters (`req.query`), a variable it moves through, the dangerous call it reaches (`db.query`). |
 | **Sanitiser** | A function that makes a value safe for a given use (`escapeHtml` for HTML, `Number()` for SQL ids). |
 | **Intra-function** | Inside one function only, as opposed to inter-procedural (across functions) or whole-program. |
-| **SAST** | Static application security testing: finding bugs by reading code without running it. Shipcheck is a small SAST tool. |
+| **SAST** | Static application security testing: finding bugs by reading code without running it. Drydock is a small SAST tool. |
 | **CWE** | Common Weakness Enumeration, a numbered catalogue of bug types (CWE-89 is SQL injection). Shown as footnotes. |
 | **True / false positive** | A finding that is real / a finding that isn't. |
 | **Precision / recall** | Precision: share of findings that are real. Recall: share of real bugs that were found. |

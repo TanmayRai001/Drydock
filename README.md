@@ -1,10 +1,10 @@
-# Shipcheck
+# Drydock
 
 A zero-config security pre-flight check for JavaScript and TypeScript repositories. Paste a public
-GitHub URL (or point the CLI at a folder) and Shipcheck reports leaked keys, injection, unsafe
+GitHub URL (or point the CLI at a folder) and Drydock reports leaked keys, injection, unsafe
 rendering and risky configuration, explains each finding in plain English, and tells you which
 three to fix first. Where a rule has a fix template, it also shows a **verified patch**: a diff that
-Shipcheck applied to a copy of the file and re-scanned before showing it. You can download the
+Drydock applied to a copy of the file and re-scanned before showing it. You can download the
 patches, or open them as a pull request on a repository you can push to.
 
 It is built for code written quickly, often with an AI assistant, by people who are about to ship
@@ -15,7 +15,7 @@ is read, never run.
 
 ![Example report for the demo app, with verified fixes](docs/screenshots/scan-example-1440.png)
 
-**Demo video (72 s, no sound, captioned):** [docs/demo/shipcheck-demo.mp4](docs/demo/shipcheck-demo.mp4).
+**Demo video (72 s, no sound, captioned):** [docs/demo/drydock-demo.mp4](docs/demo/drydock-demo.mp4).
 It walks through the landing page, the demo report, a verified patch, a secret found in git history, a
 live scan of OWASP NodeGoat and the benchmark. `scripts/record-demo.cjs` re-records it.
 
@@ -42,7 +42,7 @@ to be insecure ([docs/DEMO.md](docs/DEMO.md)), and `/scan?example=nodegoat` the 
   file before committing.
 - **Optional AI** ([docs/AI.md](docs/AI.md)): a local model through Ollama, or your own Anthropic or
   OpenAI-compatible key, rewrites the explanation and drafts a patch. The rules still decide what is a
-  bug, and an AI patch is shown only if Shipcheck's re-scan verifies it. Off by default.
+  bug, and an AI patch is shown only if Drydock's re-scan verifies it. Off by default.
 
 ## What it checks
 
@@ -126,33 +126,33 @@ Options: `--json` (print the full result), `--depth N` (commits of history to re
 ## Local mode in the web app
 
 ```bash
-SHIPCHECK_ALLOW_LOCAL=1 npm run dev
+DRYDOCK_ALLOW_LOCAL=1 npm run dev
 ```
 
 Then type an absolute folder path (for example `/home/you/code/my-app`) into the scan form. The folder
 is scanned in place and nothing is uploaded anywhere. Local paths are never accepted from the address
 bar, so a link cannot start a local scan.
 
-**Never set `SHIPCHECK_ALLOW_LOCAL` on a public deployment.** It lets anyone who can reach the server
+**Never set `DRYDOCK_ALLOW_LOCAL` on a public deployment.** It lets anyone who can reach the server
 read the files of any folder the server can read.
 
 ## Environment variables
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SHIPCHECK_ALLOW_LOCAL` | unset | Set to `1` to allow absolute folder paths in the web app and API. Local use only. |
-| `SHIPCHECK_PROXY_HOPS` | `0` | Number of trusted proxies that append to `X-Forwarded-For`. With `0`, the left-most address is used, which is only trustworthy if your edge proxy replaces the header. |
-| `SHIPCHECK_ENABLE_OLLAMA` | unset | Set to `1` to allow the local Ollama AI provider. |
-| `SHIPCHECK_OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens (server-side only). |
-| `SHIPCHECK_OLLAMA_MODEL` | unset | Ollama model used when the browser doesn't pick one. |
-| `SHIPCHECK_OLLAMA_TIMEOUT_MS` | `90000` | Per-request timeout for Ollama. |
-| `SHIPCHECK_OLLAMA_NUM_CTX` | `8192` | Context window requested from Ollama. |
-| `SHIPCHECK_ALLOW_BYO_KEY` | on | Set to `0` to turn off the bring-your-own-key AI providers. |
-| `SHIPCHECK_AI_HOSTS` | any public host | Comma-separated allow-list of OpenAI-compatible hosts. Recommended on a public deployment. |
-| `SHIPCHECK_AI_TIMEOUT_MS` | `90000` | Per-request timeout for remote AI providers. |
-| `SHIPCHECK_STANDALONE` | unset | Build time only: `1` builds Next.js standalone output (the Dockerfile sets it). |
+| `DRYDOCK_ALLOW_LOCAL` | unset | Set to `1` to allow absolute folder paths in the web app and API. Local use only. |
+| `DRYDOCK_PROXY_HOPS` | `0` | Number of trusted proxies that append to `X-Forwarded-For`. With `0`, the left-most address is used, which is only trustworthy if your edge proxy replaces the header. |
+| `DRYDOCK_ENABLE_OLLAMA` | unset | Set to `1` to allow the local Ollama AI provider. |
+| `DRYDOCK_OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens (server-side only). |
+| `DRYDOCK_OLLAMA_MODEL` | unset | Ollama model used when the browser doesn't pick one. |
+| `DRYDOCK_OLLAMA_TIMEOUT_MS` | `90000` | Per-request timeout for Ollama. |
+| `DRYDOCK_OLLAMA_NUM_CTX` | `8192` | Context window requested from Ollama. |
+| `DRYDOCK_ALLOW_BYO_KEY` | on | Set to `0` to turn off the bring-your-own-key AI providers. |
+| `DRYDOCK_AI_HOSTS` | any public host | Comma-separated allow-list of OpenAI-compatible hosts. Recommended on a public deployment. |
+| `DRYDOCK_AI_TIMEOUT_MS` | `90000` | Per-request timeout for remote AI providers. |
+| `DRYDOCK_STANDALONE` | unset | Build time only: `1` builds Next.js standalone output (the Dockerfile sets it). |
 | `NEXT_PUBLIC_SITE_URL` | unset | Absolute site URL used for Open Graph metadata. Build time only (compiled into the pages). |
-| `NEXT_PUBLIC_SHIPCHECK_REPO_URL` | unset | Your public repository, `https://github.com/<owner>/<repo>`, used for the site's GitHub links. Any other value counts as unset, and then the GitHub links are left out. Build time only. |
+| `NEXT_PUBLIC_DRYDOCK_REPO_URL` | unset | Your public repository, `https://github.com/<owner>/<repo>`, used for the site's GitHub links. Any other value counts as unset, and then the GitHub links are left out. Build time only. |
 
 Details: [docs/AI.md](docs/AI.md) for the AI variables, [docs/DEPLOY.md](docs/DEPLOY.md) for hosting
 (including the Dockerfile). The server holds no API keys, databases or accounts: AI keys and GitHub
@@ -208,7 +208,7 @@ Known misses are listed one by one rather than summarised as a recall number. Fu
 - Secret detection is pattern based. A key in an unusual format can be missed, and a random-looking
   test value can be reported (it is marked "needs review").
 - A clean report means these rules found nothing. It is not a security audit.
-- "Verified" means Shipcheck's own rules re-checked the patched code statically. It does not prove
+- "Verified" means Drydock's own rules re-checked the patched code statically. It does not prove
   the patch keeps the app's behaviour, and nothing is run. AI patches are checked on the captured code
   region only (Fix PR re-checks the whole file). Review and test every patch before merging.
 
@@ -228,7 +228,7 @@ Next (not built yet):
 
 - **Python support.**
 - **A GitHub App**, so Fix PR works without pasting a token.
-- **A CI check** that runs Shipcheck on every pull request.
+- **A CI check** that runs Drydock on every pull request.
 
 ## Project structure
 

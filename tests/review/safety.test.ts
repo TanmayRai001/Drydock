@@ -26,25 +26,25 @@ describe("review: git never sees the host's credentials or config", () => {
   });
 
   it("ignores the global git config (insteadOf rewrites, helpers) and drops secrets from the environment", async () => {
-    const home = mkdtempSync(path.join(tmpdir(), "shipcheck-home-"));
+    const home = mkdtempSync(path.join(tmpdir(), "drydock-home-"));
     writeFileSync(path.join(home, ".gitconfig"), '[url "ssh://git@github.com/"]\n\tinsteadOf = https://github.com/\n[credential]\n\thelper = store\n');
-    const saved = { HOME: process.env.HOME, XDG: process.env.XDG_CONFIG_HOME, TOKEN: process.env.SHIPCHECK_REVIEW_FAKE_TOKEN };
+    const saved = { HOME: process.env.HOME, XDG: process.env.XDG_CONFIG_HOME, TOKEN: process.env.DRYDOCK_REVIEW_FAKE_TOKEN };
     process.env.HOME = home;
     delete process.env.XDG_CONFIG_HOME;
-    process.env.SHIPCHECK_REVIEW_FAKE_TOKEN = "not-for-git";
+    process.env.DRYDOCK_REVIEW_FAKE_TOKEN = "not-for-git";
     try {
       const global = await runGit(["config", "--global", "--list"]);
       assert.ok(!/insteadof|helper = store|helper=store/i.test(global.stdout), global.stdout);
       // An alias defined on our own command line prints the environment git runs with.
       const env = await runGit(["-c", "alias.showenv=!env", "showenv"]);
       assert.equal(env.code, 0, env.stderr);
-      assert.ok(!env.stdout.includes("SHIPCHECK_REVIEW_FAKE_TOKEN"), "unrelated variables are not passed to git");
+      assert.ok(!env.stdout.includes("DRYDOCK_REVIEW_FAKE_TOKEN"), "unrelated variables are not passed to git");
       assert.ok(env.stdout.includes("GIT_CONFIG_GLOBAL="), "global config is pointed at the null device");
     } finally {
       process.env.HOME = saved.HOME;
       if (saved.XDG !== undefined) process.env.XDG_CONFIG_HOME = saved.XDG;
-      if (saved.TOKEN === undefined) delete process.env.SHIPCHECK_REVIEW_FAKE_TOKEN;
-      else process.env.SHIPCHECK_REVIEW_FAKE_TOKEN = saved.TOKEN;
+      if (saved.TOKEN === undefined) delete process.env.DRYDOCK_REVIEW_FAKE_TOKEN;
+      else process.env.DRYDOCK_REVIEW_FAKE_TOKEN = saved.TOKEN;
       rmSync(home, { recursive: true, force: true });
     }
   });
