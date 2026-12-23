@@ -89,7 +89,7 @@ describe("demo report (/scan?example=demo)", () => {
       const btn = findingToggle(page, `${sql.file}:${sql.line}`);
       await btn.click();
       const region = page.locator(`#${await btn.getAttribute("aria-controls")}`);
-      assert.match(await region.textContent(), /Verified fix/);
+      assert.match(await region.textContent(), /Re-scanned fix/);
       const diff = region.locator("[role=region][aria-label^='Proposed change to']");
       assert.equal(await diff.count(), 1);
       const text = await diff.textContent();
@@ -100,8 +100,8 @@ describe("demo report (/scan?example=demo)", () => {
       const unified = region.getByRole("button", { name: "Unified" });
       await unified.click();
       assert.equal(await unified.getAttribute("aria-pressed"), "true");
-      // The badge discloses what "verified" means.
-      const badge = region.locator("summary", { hasText: "Verified: re-scan clean" });
+      // The badge discloses what the re-scan checked.
+      const badge = region.locator("summary", { hasText: "Re-scan clean: finding gone" });
       await badge.click();
       const details = badge.locator("xpath=..");
       assert.equal(await details.evaluate((d) => d.open), true);

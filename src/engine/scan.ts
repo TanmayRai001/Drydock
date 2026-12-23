@@ -10,7 +10,7 @@ import { analyzeCodeAsync, detectCode } from "./detectors/code";
 import { scanHistory } from "./detectors/history";
 import { detectSecrets, scrubFindings } from "./detectors/secrets";
 import { acquireTarget, runGit, DrydockError, type AcquireOptions } from "./fetch";
-import { collectFiles } from "./files";
+import { collectFiles, collectMarkup } from "./files";
 import { attachFixesAsync } from "./fix";
 import { RULES } from "./rules/catalog";
 import { pickTop, scoreFindings, sortFindings } from "./score";
@@ -176,7 +176,10 @@ export async function scanDirectory(dir: string, opts: DirectoryScanOptions = {}
   // Context, fix prompts and verified patches for the listed findings. Failures become notes.
   checkAborted(signal);
   try {
+    // Page templates are only read when a redirect fix needs to know which links it would break.
+    const markup = listed.some((f) => f.ruleId === "redirect.open" && !f.inTestCode) ? await collectMarkup(dir, signal) : undefined;
     const fixed = await attachFixesAsync(collected.files, listed, {
+      markup,
       secretLiterals,
       signal,
       budgetMs: Math.min(DEFAULT_FIX_BUDGET_MS, opts.codeBudgetMs ?? DEFAULT_FIX_BUDGET_MS),

@@ -45,7 +45,7 @@ export function FixPrDialog(props: Props) {
       title="Open a pull request"
       description={
         <>
-          Drydock opens a pull request on <strong className={styles.repo}>{props.repoLabel}</strong> with the verified patches
+          Drydock opens a pull request on <strong className={styles.repo}>{props.repoLabel}</strong> with the re-scanned patches
           you choose, against its default branch. You need push access to the repository itself (forks aren&apos;t supported).
         </>
       }
@@ -182,7 +182,7 @@ function FixPrForm({ result, items, onClose }: Props) {
                   <span className={styles.itemTitle}>{it.finding.title}</span>
                   <span id={`${id}-d`} className={styles.itemMeta}>
                     {it.patch.file} · {lineRange(it.patch.startLine, it.patch.endLine)} ·{" "}
-                    {it.patch.source === "ai" ? "AI draft · verified" : "Rule template"}
+                    {it.patch.source === "ai" ? "AI draft · re-scanned" : "Rule template"}
                     {conflict && <span className={styles.conflict}> · Changes the same lines as another selected patch. Pick one.</span>}
                     {overlapsOther && <span className={styles.overlap}> · Changes some of the same lines as another patch, so only one of them can be included.</span>}
                   </span>

@@ -2,6 +2,7 @@ import type * as t from "@babel/types";
 import type { Finding, SourceFile } from "../../types";
 import type { Style } from "../ast";
 import type { Edit } from "../edit";
+import type { TextFile } from "../links";
 
 export interface TemplateCtx {
   file: SourceFile;
@@ -11,6 +12,8 @@ export interface TemplateCtx {
   style: Style;
   /** Every scanned file, e.g. to look up package.json dependencies. */
   files: SourceFile[];
+  /** Page templates (HTML, EJS, ...), read only to find links a fix would break. Undefined: not collected. */
+  markup?: TextFile[];
 }
 
 export interface TemplateResult {

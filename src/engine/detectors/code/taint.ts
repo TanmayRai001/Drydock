@@ -169,11 +169,15 @@ export function taintOf(node: Node | null | undefined, fn: FnCtx, fc: FileCtx, d
       return dedupe([...rec(n.left), ...rec(n.right)]);
     case "ConditionalExpression": {
       // allowed.includes(x) ? x : "default"  -> the consequent was checked against an allow-list
-      const test = unwrap(n.test);
-      if (test && isCall(test) && ["includes", "has", "test"].includes(calleeName(test) ?? "")) {
+      // (also a.includes(x) || re.test(x) ? x : "default", when every part checks the same x)
+      const checked = (test: Node | null | undefined, depth: number): boolean => {
+        if (!test || depth > 5) return false;
+        if (test.type === "LogicalExpression") return test.operator === "||" && checked(unwrap(test.left as Node), depth + 1) && checked(unwrap(test.right as Node), depth + 1);
+        if (!isCall(test) || !["includes", "has", "test"].includes(calleeName(test) ?? "")) return false;
         const arg = test.arguments[0] as Node | undefined;
-        if (arg && fc.text(arg, 200) === fc.text(n.consequent, 200)) return rec(n.alternate);
-      }
+        return !!arg && fc.text(arg, 200) === fc.text(n.consequent, 200);
+      };
+      if (checked(unwrap(n.test), 0)) return rec(n.alternate);
       return dedupe([...rec(n.consequent), ...rec(n.alternate)]);
     }
     case "AwaitExpression":

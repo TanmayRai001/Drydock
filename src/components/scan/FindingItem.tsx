@@ -39,7 +39,7 @@ export function FindingItem({ finding: f, expanded, fixed = false, onToggle }: P
               <span className={styles.loc}>
                 {f.file}:{f.line}
               </span>{" "}
-              {fixed && <span className={`${styles.badge} ${styles.fixed}`}>Verified fix </span>}
+              {fixed && <span className={`${styles.badge} ${styles.fixed}`}>Re-scanned fix </span>}
               {f.commit && <span className={styles.badge}>Git history </span>}
               {f.confidence === "medium" && <span className={`${styles.badge} ${styles.review}`}>Needs review </span>}
               {f.inTestCode && <span className={styles.badge}>Test code </span>}

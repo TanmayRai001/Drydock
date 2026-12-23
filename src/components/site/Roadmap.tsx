@@ -9,7 +9,7 @@ const NOW = [
   "Git history hunt, last 20 commits",
   "Score with its math shown, three fixes first",
   "Plain-English blast radius, traced attack paths",
-  "Verified patches, re-scanned before they show",
+  "Patches, re-scanned before they show",
   "Fix PR on repos you can push to",
   "AI explanations, optional: a local model or your own key",
   "Local mode, open source, $0",

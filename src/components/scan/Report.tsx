@@ -349,7 +349,7 @@ function FixFirst({ result }: { result: ScanResult }) {
                 </span>
                 <SeverityTag severity={f.severity} compact />
                 {f.confidence === "medium" && <span className={styles.cardBadge}>Needs review</span>}
-                {f.patch?.verification?.verified && <span className={styles.fixedBadge}>Verified fix</span>}
+                {f.patch?.verification?.verified && <span className={styles.fixedBadge}>Re-scanned fix</span>}
               </div>
               <h3 className={styles.cardTitle}>{f.title}</h3>
               <p className={styles.cardLoc}>
@@ -364,7 +364,7 @@ function FixFirst({ result }: { result: ScanResult }) {
                   revealFinding(f.id);
                 }}
               >
-                {f.patch?.verification?.verified ? "See the verified fix" : "See details and fix"}
+                {f.patch?.verification?.verified ? "See the fix" : "See details and fix"}
                 <span className={styles.srOnly}>: {f.title}</span>
                 <span aria-hidden="true">→</span>
               </a>

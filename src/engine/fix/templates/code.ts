@@ -72,7 +72,9 @@ export const codeTemplate: Template = (ctx) => {
     const numeric = nanCheck || numericUse || NUM_NAME.test(name) || NUM_NAME.test(argText);
     if (numeric && (nanCheck || numericUse)) {
       const int = INT_NAME.test(name) && !NUM_NAME.test(name.replace(INT_NAME, ""));
-      const text = int ? `parseInt(${argText}, 10)` : `Number(${argText})`;
+      // Number("") is 0, so an empty box would be saved as 0. eval("") gave undefined, which the
+      // NaN check rejects; "|| NaN" keeps it that way. parseInt("") is NaN already.
+      const text = int ? `parseInt(${argText}, 10)` : `Number(String(${argText}).trim() || NaN)`;
       const edits = [{ start: call.start ?? 0, end: call.end ?? 0, text }];
       if (!nanCheck) {
         const res = responseName(loc.parents);
@@ -86,7 +88,7 @@ export const codeTemplate: Template = (ctx) => {
       }
       return {
         edits,
-        summary: `Reads ${name} with ${int ? "parseInt(…, 10)" : "Number()"} instead of eval(), so the request can only supply a number, never code.${nanCheck ? " The existing isNaN check still rejects anything that isn't a number." : " Non-numbers are rejected with a 400 response."}${int ? "" : " An empty value now reads as 0."}`,
+        summary: `Reads ${name} with ${int ? "parseInt(…, 10)" : "Number()"} instead of eval(), so the request can only supply a number, never code.${nanCheck ? " The existing isNaN check still rejects anything that isn't a number." : " Non-numbers are rejected with a 400 response."}${int ? "" : " An empty value counts as not a number, so it is rejected too."}`,
         followUps: [],
       };
     }

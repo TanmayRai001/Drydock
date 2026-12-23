@@ -41,14 +41,14 @@ for interview preparation.
 |---|---|
 | `src/engine/types.ts` | The contract. Every other file passes `Finding`, `ScanResult` and `SourceFile` around. |
 | `src/engine/scan.ts` | The pipeline. Section 4 follows it top to bottom. |
-| [DECISIONS.md](DECISIONS.md) | The "why" for every major choice (D1 to D24). This guide links to it instead of repeating it. |
+| [DECISIONS.md](DECISIONS.md) | The "why" for every major choice (D1 to D25). This guide links to it instead of repeating it. |
 | `src/data/examples/demo.json` | A real scan result. Every worked example below uses its numbers. |
 
 **Do these once before an interview.** They turn "the agent wrote it" into "I ran it and saw it":
 
 ```bash
 npm install
-npm test                                   # 557 tests, about 8 seconds
+npm test                                   # 566 tests, about 8 seconds
 npm run dev                                # then open http://localhost:3000/scan?example=demo
 npx tsx scripts/make-demo-repo.ts /tmp/notes-api
 npm run scan -- /tmp/notes-api             # score 0, grade F, 12 findings, as in demo.json
@@ -542,6 +542,11 @@ mistake don't crowd out a different critical one. For the demo that gives the sh
 (`src/engine/fix/templates/types.ts`). It returns `null` whenever it isn't confident. `TEMPLATES` in
 `src/engine/fix/templates/index.ts` maps 12 rule ids to templates; `secret.*` rules have none ([D16]).
 
+**The redirect template looks at links first** (`redirectTemplate` in `web.ts`, `src/engine/fix/links.ts`).
+Blocking every outside address would break an app's own links, so it searches the code and page templates for
+links to that route. Addresses found in real links are allowed by exact match, and links built from a variable
+become a warning ([D25]).
+
 **The SQL template on the demo** (`sqlTemplate`, `src/engine/fix/templates/sql.ts`):
 
 1. `locate` finds the call at the finding's line, matched against its evidence.
@@ -797,7 +802,7 @@ renders user-supplied HTML.
 
 **Unit tests.** `npm test` runs `tsx --test "tests/**/*.test.ts"`: Node's built-in test runner, with
 `tsx` compiling TypeScript on the fly, so there's no Jest or Vitest to configure. At `b8a4e96` it
-ran 543 tests in 79 suites (557 tests since [D24]) in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
+ran 543 tests in 79 suites (566 tests since [D25]) in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
 `scanRule(rule, code, path)` runs the detector on an inline snippet, and `flowStr(finding)` turns a
 flow into a string like `source:3:req.query.id > pass:4:userId > sink:6:pool.query(…)` that is easy to
 assert. Tests that need git build temporary repositories, and GitHub tests use a fake API that records
@@ -1059,7 +1064,7 @@ built it with AI coding agents: my job was scoping, directing, reviewing and ver
   behaviour for normal input.
 - Hardened the scanner against hostile repositories (sandboxed git, pre-checkout size checks, linear
   regexes, in-engine secret redaction) through three review rounds that fixed **32** security and
-  correctness issues, each with a regression test (**557** automated tests).
+  correctness issues, each with a regression test (**566** automated tests).
 - Directed AI coding agents through scoping, parallel builds against shared contracts, and independent
   review; shipped CI (typecheck, lint, tests, Playwright + axe accessibility checks, Docker smoke test).
 
@@ -1288,3 +1293,4 @@ store, and keep the web tier stateless.
 [D22]: DECISIONS.md#d22-caps-that-keep-work-proportional-to-what-is-shown
 [D23]: DECISIONS.md#d23-behind-trusted-proxies-only-the-proxies-own-entry-identifies-the-client
 [D24]: DECISIONS.md#d24-two-patches-conflict-only-when-they-change-the-same-lines
+[D25]: DECISIONS.md#d25-a-clean-re-scan-is-not-a-working-app

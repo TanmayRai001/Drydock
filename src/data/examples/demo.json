@@ -1,6 +1,6 @@
 {
   "target": "demo/notes-api",
-  "commit": "202b1744105a68378e33d732f5e16a5d22c641b0",
+  "commit": "0cad98cd32c4ad7e548b3ab91299297e1fa87a7e",
   "score": 0,
   "grade": "F",
   "deductions": [
@@ -80,7 +80,7 @@
   "topIds": [
     "d0df398b25dd",
     "67e0da0235fb",
-    "01a582513615"
+    "071d48004a30"
   ],
   "findings": [
     {
@@ -129,11 +129,6 @@
         {
           "n": 13,
           "text": "});",
-          "hit": false
-        },
-        {
-          "n": 14,
-          "text": "",
           "hit": false
         }
       ],
@@ -256,9 +251,9 @@
         "startLine": 5,
         "endLine": 12,
         "before": "\n// GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\nstatsRouter.get(\"/\", async (req, res) => {\n  const days = eval(req.query.days as string);\n  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n  const { rows } = await pool.query(\n    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n    [res.locals.userId, days],",
-        "after": "\n// GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\nstatsRouter.get(\"/\", async (req, res) => {\n  const days = Number(req.query.days as string);\n  if (Number.isNaN(days)) return res.status(400).send(\"Invalid number\");\n  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n  const { rows } = await pool.query(\n    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n    [res.locals.userId, days],",
-        "diff": "--- a/server/routes/stats.ts\n+++ b/server/routes/stats.ts\n@@ -5,7 +5,8 @@\n \n // GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\n statsRouter.get(\"/\", async (req, res) => {\n-  const days = eval(req.query.days as string);\n+  const days = Number(req.query.days as string);\n+  if (Number.isNaN(days)) return res.status(400).send(\"Invalid number\");\n   if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n   const { rows } = await pool.query(\n     \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n",
-        "summary": "Reads days with Number() instead of eval(), so the request can only supply a number, never code. Non-numbers are rejected with a 400 response. An empty value now reads as 0.",
+        "after": "\n// GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\nstatsRouter.get(\"/\", async (req, res) => {\n  const days = Number(String(req.query.days as string).trim() || NaN);\n  if (Number.isNaN(days)) return res.status(400).send(\"Invalid number\");\n  if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n  const { rows } = await pool.query(\n    \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n    [res.locals.userId, days],",
+        "diff": "--- a/server/routes/stats.ts\n+++ b/server/routes/stats.ts\n@@ -5,7 +5,8 @@\n \n // GET /api/stats?days=7 -> notes written per day for the chart on the dashboard\n statsRouter.get(\"/\", async (req, res) => {\n-  const days = eval(req.query.days as string);\n+  const days = Number(String(req.query.days as string).trim() || NaN);\n+  if (Number.isNaN(days)) return res.status(400).send(\"Invalid number\");\n   if (days > 90) return res.status(400).json({ error: \"Pick 90 days or fewer\" });\n   const { rows } = await pool.query(\n     \"SELECT date_trunc('day', created_at) AS day, count(*) FROM notes WHERE user_id = $1 AND created_at > now() - make_interval(days => $2) GROUP BY 1 ORDER BY 1\",\n",
+        "summary": "Reads days with Number() instead of eval(), so the request can only supply a number, never code. Non-numbers are rejected with a 400 response. An empty value counts as not a number, so it is rejected too.",
         "followUps": [],
         "verification": {
           "parses": true,
@@ -270,7 +265,7 @@
       }
     },
     {
-      "id": "01a582513615",
+      "id": "071d48004a30",
       "ruleId": "secret.history",
       "severity": "critical",
       "title": "Stripe live secret key was removed from .env but is still in git history",
@@ -303,18 +298,18 @@
           "hit": false
         }
       ],
-      "evidence": "sk_l•••••••••••••••• (added in commit e04f550)",
+      "evidence": "sk_l•••••••••••••••• (added in commit 7551be9)",
       "commit": {
-        "sha": "e04f550",
+        "sha": "7551be9",
         "date": "2026-10-07T19:03:00+00:00",
         "message": "Add Stripe checkout for the Pro plan"
       },
       "inTestCode": false,
       "confidence": "high",
-      "fixPrompt": "Fix a security issue in .env (in commit e04f550, line 4).\n\nProblem: Stripe live secret key was removed from .env but is still in git history. Removing a line in a new commit does not erase it from earlier commits. Secret-scanning bots specifically search commit history for keys that developers believe they have removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- Optionally purge it from git history with git filter-repo, and ask collaborators to re-clone.\n\nWhat to do: No code change is needed for the current files. Rotating the key is the fix; optionally purge it from history with git filter-repo afterwards.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Drydock on the repository and checking that this finding is gone and no new ones appeared."
+      "fixPrompt": "Fix a security issue in .env (in commit 7551be9, line 4).\n\nProblem: Stripe live secret key was removed from .env but is still in git history. Removing a line in a new commit does not erase it from earlier commits. Secret-scanning bots specifically search commit history for keys that developers believe they have removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- Optionally purge it from git history with git filter-repo, and ask collaborators to re-clone.\n\nWhat to do: No code change is needed for the current files. Rotating the key is the fix; optionally purge it from history with git filter-repo afterwards.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Drydock on the repository and checking that this finding is gone and no new ones appeared."
     },
     {
-      "id": "c66b5993d950",
+      "id": "d1c838f4f030",
       "ruleId": "secret.history",
       "severity": "critical",
       "title": ".env with real credentials was deleted but is still in git history",
@@ -347,15 +342,15 @@
           "hit": false
         }
       ],
-      "evidence": "Values set for STRIPE_SECRET_KEY (added in commit e04f550)",
+      "evidence": "Values set for STRIPE_SECRET_KEY (added in commit 7551be9)",
       "commit": {
-        "sha": "e04f550",
+        "sha": "7551be9",
         "date": "2026-10-07T19:03:00+00:00",
         "message": "Add Stripe checkout for the Pro plan"
       },
       "inTestCode": false,
       "confidence": "high",
-      "fixPrompt": "Fix a security issue in .env (in commit e04f550, line 4).\n\nProblem: .env with real credentials was deleted but is still in git history. Removing a line in a new commit does not erase it from earlier commits. Secret-scanning bots specifically search commit history for keys that developers believe they have removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- Optionally purge it from git history with git filter-repo, and ask collaborators to re-clone.\n\nWhat to do: No code change is needed for the current files. Rotating the key is the fix; optionally purge it from history with git filter-repo afterwards.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Drydock on the repository and checking that this finding is gone and no new ones appeared."
+      "fixPrompt": "Fix a security issue in .env (in commit 7551be9, line 4).\n\nProblem: .env with real credentials was deleted but is still in git history. Removing a line in a new commit does not erase it from earlier commits. Secret-scanning bots specifically search commit history for keys that developers believe they have removed.\n\nBefore changing code:\n- Rotate/revoke this key first — removing it from code does not un-leak it.\n- Optionally purge it from git history with git filter-repo, and ask collaborators to re-clone.\n\nWhat to do: No code change is needed for the current files. Rotating the key is the fix; optionally purge it from history with git filter-repo afterwards.\nConstraints: keep the existing behaviour for valid input; change as little code as possible; don't add dependencies unless necessary. Don't paste any secret values into code, comments or chat.\n\nWhen done, verify by re-running Drydock on the repository and checking that this finding is gone and no new ones appeared."
     },
     {
       "id": "2de616a9588a",
@@ -393,11 +388,6 @@
         {
           "n": 13,
           "text": "});",
-          "hit": false
-        },
-        {
-          "n": 14,
-          "text": "",
           "hit": false
         }
       ],
@@ -788,11 +778,11 @@
         "startLine": 19,
         "endLine": 25,
         "before": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  res.redirect(req.query.next as string);\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
-        "after": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n  const redirectTarget = String(req.query.next as string);\n  res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
-        "diff": "--- a/server/routes/auth.ts\n+++ b/server/routes/auth.ts\n@@ -19,7 +19,9 @@\n     return res.status(401).json({ error: \"Wrong email or password\" });\n   }\n   res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n-  res.redirect(req.query.next as string);\n+  // Only same-site paths such as \"/account\": \"//evil.example\" and \"/\\evil.example\" are other sites.\n+  const redirectTarget = String(req.query.next as string);\n+  res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n });\n \n authRouter.post(\"/logout\", (_req, res) => {\n",
-        "summary": "Only follows the redirect when the target is a path on this site (a single \"/\" first, no spaces or control characters); anything else, such as a full URL to another site, goes to \"/\" instead.",
+        "after": "    return res.status(401).json({ error: \"Wrong email or password\" });\n  }\n  res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n  // Only same-site paths such as \"/account\" are fine: \"//evil.example\" and \"/\\evil.example\" are other sites.\n  const redirectTarget = String(req.query.next as string);\n  res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n});\n\nauthRouter.post(\"/logout\", (_req, res) => {",
+        "diff": "--- a/server/routes/auth.ts\n+++ b/server/routes/auth.ts\n@@ -19,7 +19,9 @@\n     return res.status(401).json({ error: \"Wrong email or password\" });\n   }\n   res.cookie(\"session\", issueToken(user.id), { httpOnly: true, sameSite: \"lax\" });\n-  res.redirect(req.query.next as string);\n+  // Only same-site paths such as \"/account\" are fine: \"//evil.example\" and \"/\\evil.example\" are other sites.\n+  const redirectTarget = String(req.query.next as string);\n+  res.redirect(/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/.test(redirectTarget) ? redirectTarget : \"/\");\n });\n \n authRouter.post(\"/logout\", (_req, res) => {\n",
+        "summary": "Only follows the redirect when the target is a path on this site (a single \"/\" first, no spaces or control characters); anything else goes to \"/\" instead.",
         "followUps": [
-          "If you need to redirect to a few external sites, compare the full origin against an allow-list instead."
+          "Links that use this redirect to reach another site will now go to \"/\". If you have any (for example in emails or stored in a database), compare the full address against an allow-list."
         ],
         "verification": {
           "parses": true,
@@ -834,11 +824,6 @@
         {
           "n": 6,
           "text": "}",
-          "hit": false
-        },
-        {
-          "n": 7,
-          "text": "",
           "hit": false
         }
       ],
@@ -932,10 +917,10 @@
     "filesScanned": 18,
     "filesSkipped": 3,
     "commitsScanned": 10,
-    "durationMs": 117,
+    "durationMs": 145,
     "truncated": false
   },
   "notes": [
-    "1 verified patch(es) were not shown because the lines they change contain a secret, which Drydock never prints; use the fix prompt instead."
+    "1 patch(es) were not shown because the lines they change contain a secret, which Drydock never prints; use the fix prompt instead."
   ]
 }

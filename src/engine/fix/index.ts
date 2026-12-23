@@ -11,6 +11,7 @@ import { styleOf } from "./ast";
 import { captureContext } from "./context";
 import { unifiedDiff } from "./diff";
 import { regionOf } from "./edit";
+import type { TextFile } from "./links";
 import { buildFixPrompt } from "./prompt";
 import { makeRedactor, type Redactor } from "./redact";
 import { TEMPLATES } from "./templates";
@@ -39,6 +40,8 @@ export interface FixOptions {
   /** A patch whose generation and verification take longer than this is dropped. */
   perFindingMs?: number;
   signal?: AbortSignal;
+  /** Page templates (HTML, EJS, ...), so a redirect fix can keep the links that rely on it. */
+  markup?: TextFile[];
   /** Benchmarking: also attach patches that failed verification (never use in the product). */
   keepUnverified?: boolean;
 }
@@ -135,7 +138,7 @@ function buildPatch(
 ): { patch: Patch | null; generated: boolean; withheld?: boolean } {
   const template = TEMPLATES[f.ruleId];
   if (!template || f.ruleId.startsWith("secret.")) return { patch: null, generated: false };
-  const result = template({ file, content: file.content, ast, finding: f, style: styleOf(file.content, file.path, ast), files: session.files });
+  const result = template({ file, content: file.content, ast, finding: f, style: styleOf(file.content, file.path, ast), files: session.files, markup: opts.markup });
   if (!result || result.edits.length === 0) return { patch: null, generated: false };
   let region = regionOf(file.content, result.edits);
   // `before` must be the real file text: if a secret would be masked in it, try without the
@@ -237,7 +240,7 @@ export async function attachFixesAsync(files: SourceFile[], findings: Finding[],
   const notes: string[] = [];
   if (stats.skippedForTime > 0) notes.push(`Patch generation hit its time limit, so ${stats.skippedForTime} finding(s) got a fix prompt but no patch.`);
   if (stats.withheldSecret > 0) {
-    notes.push(`${stats.withheldSecret} verified patch(es) were not shown because the lines they change contain a secret, which Drydock never prints; use the fix prompt instead.`);
+    notes.push(`${stats.withheldSecret} patch(es) were not shown because the lines they change contain a secret, which Drydock never prints; use the fix prompt instead.`);
   }
   if (stats.errors > 0) notes.push(`Patch generation failed for ${stats.errors} finding(s); they still have a fix prompt.`);
   return { findings: out, notes, stats };
@@ -247,14 +250,14 @@ export async function attachFixesAsync(files: SourceFile[], findings: Finding[],
  * For each finding, attach `context`, `fixPrompt` and, where a deterministic template exists
  * and verifies, `patch` (source "rule"). Returns new finding objects; never throws.
  */
-export function attachFixes(files: SourceFile[], findings: Finding[]): Finding[] {
+export function attachFixes(files: SourceFile[], findings: Finding[], opts: Pick<FixOptions, "markup"> = {}): Finding[] {
   try {
     const session = new FixSession(files, new Map());
     const stats: FixStats = { generated: 0, verified: 0, skippedForTime: 0, withheldSecret: 0, errors: 0 };
     const deadline = Date.now() + DEFAULT_BUDGET_MS;
     return findings.map((f) => {
       try {
-        return fixOne(session, f, Date.now() < deadline, {}, stats);
+        return fixOne(session, f, Date.now() < deadline, opts, stats);
       } catch {
         return f;
       }

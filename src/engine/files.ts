@@ -202,6 +202,42 @@ export async function collectFiles(root: string, opts: CollectOptions = {}): Pro
   return { files, skipped, truncated, totalBytes };
 }
 
+const MARKUP_EXT = new Set([".html", ".htm", ".ejs", ".hbs", ".handlebars", ".mustache", ".pug", ".jade", ".njk", ".swig", ".liquid", ".vue", ".svelte", ".astro"]);
+const MARKUP_LIMITS = { files: 500, totalBytes: 4 * 1024 * 1024, fileBytes: 256 * 1024, entries: 50_000 };
+
+/**
+ * Page templates, which the detectors don't scan. Only read to find the links a redirect fix
+ * would break. Same safety rules as collectFiles: no symlinks, skip-lists, hard caps.
+ */
+export async function collectMarkup(root: string, signal?: AbortSignal): Promise<{ path: string; content: string }[]> {
+  const rootReal = await realpath(root);
+  const out: { path: string; content: string }[] = [];
+  let entries = 0;
+  let bytes = 0;
+  const stack: string[] = [""];
+  while (stack.length > 0) {
+    signal?.throwIfAborted();
+    const relDir = stack.pop() as string;
+    const dirents = await readdir(path.join(rootReal, relDir), { withFileTypes: true }).catch(() => []);
+    dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const d of dirents) {
+      if (++entries > MARKUP_LIMITS.entries || out.length >= MARKUP_LIMITS.files) return out;
+      const rel = relDir ? `${relDir}/${d.name}` : d.name;
+      if (d.isDirectory()) {
+        if (!SKIP_DIRS.has(d.name)) stack.push(rel);
+        continue;
+      }
+      if (!d.isFile() || !MARKUP_EXT.has(path.posix.extname(d.name.toLowerCase())) || isTestPath(rel)) continue;
+      const content = await readTextFile(path.join(rootReal, rel), MARKUP_LIMITS.fileBytes);
+      if (content === null) continue;
+      if (bytes + content.length > MARKUP_LIMITS.totalBytes) return out;
+      bytes += content.length;
+      out.push({ path: rel, content });
+    }
+  }
+  return out;
+}
+
 /** Reads a regular file as UTF-8; null for binary (NUL byte), oversize or unreadable files. */
 async function readTextFile(abs: string, maxBytes: number): Promise<string | null> {
   let fh;

@@ -41,7 +41,7 @@ export function AppFrame({ className }: { className?: string }) {
         Example report for the sample repo pinewood/notes-api: score 42 of 100, grade D, with 1 critical, 2 high,
         2 medium and 1 low finding. First fix: a Stripe live key added to .env in commit 3f9c1a2 and deleted later,
         still readable in git history. Next: an SQL query in src/routes/notes.ts built from req.query.id, traced
-        from the URL parameter to db.query, with a patch that passes the id as a query parameter, verified by a
+        from the URL parameter to db.query, with a patch that passes the id as a query parameter, checked by a
         clean re-scan.
       </p>
 
@@ -162,7 +162,7 @@ export function AppFrame({ className }: { className?: string }) {
                       <path d="M2 6.3 4.8 9 10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
                     </svg>
                   </span>
-                  Verified · re-scan clean
+                  Re-scan clean
                 </span>
                 <span className={styles.cwe}>CWE-89</span>
               </div>

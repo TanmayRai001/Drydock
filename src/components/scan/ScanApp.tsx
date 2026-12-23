@@ -341,7 +341,7 @@ function EmptyState({
         <p className={styles.exampleLink}>
           Want to see what you get first?{" "}
           <Link href="/scan?example=demo">
-            View an example report with verified fixes<span aria-hidden="true">→</span>
+            View an example report with fixes<span aria-hidden="true">→</span>
           </Link>
           <span className={styles.exampleSecondary}>
             Or see the report for <Link href="/scan?example=nodegoat">OWASP NodeGoat</Link>.

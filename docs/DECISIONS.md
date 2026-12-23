@@ -146,3 +146,14 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 - **Rejected:** comparing whole patch regions, as before. A region includes three unchanged lines on each side, so fixes on neighbouring lines always "overlapped". Dropping the context lines instead: `git apply` and moved-code matching need them.
 - **Why:** found by using the product. NodeGoat has three `eval()` calls on three consecutive lines. The report said 5 verified fixes, the download held 3, and only a screen reader announcement said so. Fix PR refused such patches too, partly because a fix's context lines still showed the neighbour's bug, and partly because it miscounted regions that end in a blank line. On NodeGoat, DVNA, Juice Shop and the demo app, the download now holds 45 of 45 verified fixes (39 before), and a re-scan after `git apply` finds exactly 45 fewer issues. If a patch does have to be left out, the page and the file now say so.
 - **Limit:** in the download, each patch was verified on its own, not in combination. Fix PR re-checks the combined file on the server.
+
+## D25. A clean re-scan is not a working app
+
+- **Found by:** running NodeGoat before and after its five patches and sending both the same requests. The three attacks were blocked, but the redirect patch broke the "Learning Resources" menu link, and clearing a savings box saved 0 instead of showing an error.
+- **Chosen, redirects:** `src/engine/fix/links.ts` searches the code and page templates (HTML, EJS, Pug, Vue and others, with size caps) for links that go through the redirect. An address in a real link is allowed by exact match, never by site, so it can't be used to reach another page. Text, comments and links on other sites are ignored, because a tutorial may show an attack URL. A link built from a variable becomes a warning naming the file and line. More than 10 addresses means no patch: a person should design that list.
+- **Chosen, eval:** `Number(String(x).trim() || NaN)`, so an empty value is still "not a number". Plain `Number("")` is 0.
+- **Chosen, wording:** the interface says "re-scanned fix" and "re-scan clean: finding gone", and says the app was not run. "Verified" suggested more than three static checks can prove. The code still uses `verified` for the flag.
+- **Rejected:** running the scanned app to test a patch. Drydock never executes code it scans.
+- **Limit:** links kept in a database, in emails or on other sites are invisible to the search. The follow-up on each redirect patch says so when nothing was found.
+
+The project was renamed from Shipcheck to Drydock at the same time, because several other scanners use the old name. Settings moved from `SHIPCHECK_*` to `DRYDOCK_*`.

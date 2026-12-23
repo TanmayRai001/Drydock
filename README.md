@@ -3,7 +3,7 @@
 A zero-config security pre-flight check for JavaScript and TypeScript repositories. Paste a public
 GitHub URL (or point the CLI at a folder) and Drydock reports leaked keys, injection, unsafe
 rendering and risky configuration, explains each finding in plain English, and tells you which
-three to fix first. Where a rule has a fix template, it also shows a **verified patch**: a diff that
+three to fix first. Where a rule has a fix template, it also shows a **patch**: a diff that
 Drydock applied to a copy of the file and re-scanned before showing it. You can download the
 patches, or open them as a pull request on a repository you can push to.
 
@@ -13,13 +13,13 @@ is read, never run.
 
 **How it works, explained for learners:** [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) walks through every part of the project, end to end.
 
-![Example report for the demo app, with verified fixes](docs/screenshots/scan-example-1440.png)
+![Example report for the demo app, with re-scanned fixes](docs/screenshots/scan-example-1440.png)
 
-**Demo video (72 s, no sound, captioned):** [docs/demo/drydock-demo.mp4](docs/demo/drydock-demo.mp4).
-It walks through the landing page, the demo report, a verified patch, a secret found in git history, a
+**Demo video (74 s, no sound, captioned):** [docs/demo/drydock-demo.mp4](docs/demo/drydock-demo.mp4).
+It walks through the landing page, the demo report, a patch, a secret found in git history, a
 live scan of OWASP NodeGoat and the benchmark. `scripts/record-demo.cjs` re-records it.
 
-More screenshots: [a verified fix as a diff](docs/screenshots/fix-diff-1440.png) ([phone](docs/screenshots/fix-diff-390.png)),
+More screenshots: [a fix as a diff](docs/screenshots/fix-diff-1440.png) ([phone](docs/screenshots/fix-diff-390.png)),
 [landing page](docs/screenshots/landing-1440.png) ([phone](docs/screenshots/landing-390.png)),
 [example report on a phone](docs/screenshots/scan-example-390.png),
 [benchmark page](docs/screenshots/benchmark-1440.png).
@@ -31,7 +31,7 @@ to be insecure ([docs/DEMO.md](docs/DEMO.md)), and `/scan?example=nodegoat` the 
 
 - **Deterministic findings** with a plain-English explanation, the traced flow, a score and the three
   fixes to do first.
-- **Verified patches** for injection, command execution, `eval`, path traversal, open redirects,
+- **Re-scanned patches** for injection, command execution, `eval`, path traversal, open redirects,
   unsafe HTML and CORS. A patch is shown only if the patched file still parses, the same rule no
   longer fires there, and no new finding appears. Leaked keys get no code patch: the report tells you
   to rotate them. Each patch has a red/green diff (split or unified), a `.patch` download that
@@ -101,7 +101,7 @@ npm start
 End-to-end tests (`tests/e2e/`) drive Chromium through Playwright against a running server: every
 page's security headers, one `h1`, console errors and axe-core (no serious or critical violations,
 report fully expanded included), phone-width overflow, skip link, nav links, reduced motion, the
-example reports (expand a finding, the verified diff, no full secret anywhere in the page), inline
+example reports (expand a finding, the diff, no full secret anywhere in the page), inline
 URL validation and a keyboard-only scan against a mocked `/api/scan`. They build and start nothing,
 and need Playwright with Chromium installed on the machine (it is not a project dependency):
 
@@ -208,7 +208,7 @@ Known misses are listed one by one rather than summarised as a recall number. Fu
 - Secret detection is pattern based. A key in an unusual format can be missed, and a random-looking
   test value can be reported (it is marked "needs review").
 - A clean report means these rules found nothing. It is not a security audit.
-- "Verified" means Drydock's own rules re-checked the patched code statically. It does not prove
+- "Re-scan clean" means Drydock's own rules re-checked the patched code statically. It does not prove
   the patch keeps the app's behaviour, and nothing is run. AI patches are checked on the captured code
   region only (Fix PR re-checks the whole file). Review and test every patch before merging.
 
@@ -219,8 +219,8 @@ The full list, with every size and time cap, is on the site at `/limitations`
 
 Built:
 
-- **Verified patches**, shown only if a re-scan of the patched code comes back clean.
-- **Fix PR**: open verified patches as a pull request on repositories you can push to.
+- **Patches**, shown only if a re-scan of the patched code comes back clean.
+- **Fix PR**: open re-scanned patches as a pull request on repositories you can push to.
 - **Optional AI** explanations and patches through a local model or your own key. Rules still decide
   what is a bug.
 
@@ -238,7 +238,7 @@ src/
                        (/api/scan, /api/fix, /api/fix-pr, /api/ai-status, /api/health)
   components/site/     Landing page sections, Nav, Footer, Button
   components/scan/     Scan form, progress, report, Markdown export
-  components/fix/      Diff view, verified badge, patch downloads, AI settings, Fix PR dialog
+  components/fix/      Diff view, re-scan badge, patch downloads, AI settings, Fix PR dialog
   engine/              The scanner (server only)
     github-url.ts      The single GitHub URL parser
     fetch.ts           Safe clone and local-folder access

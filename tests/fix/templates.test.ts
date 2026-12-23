@@ -86,7 +86,7 @@ test("code: eval of a numeric field with an existing isNaN check becomes Number(
 `;
   const [f] = fixed(code, "inject.code");
   assert.equal(f.patch?.verification.verified, true);
-  assert.deepEqual(changes(f), ["-  const preTax = eval(req.body.preTax);", "+  const preTax = Number(req.body.preTax);"]);
+  assert.deepEqual(changes(f), ["-  const preTax = eval(req.body.preTax);", "+  const preTax = Number(String(req.body.preTax).trim() || NaN);"]);
 });
 
 test("code: numeric use without a NaN check adds one that answers 400", () => {

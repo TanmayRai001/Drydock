@@ -8,7 +8,7 @@ import styles from "./page.module.css";
 export const metadata: Metadata = {
   title: "Limitations",
   description:
-    "What Drydock does not see: JavaScript and TypeScript only, taint traced inside one function, the last 20 commits of history, hard caps on size and time, and what a verified patch does and does not prove.",
+    "What Drydock does not see: JavaScript and TypeScript only, taint traced inside one function, the last 20 commits of history, hard caps on size and time, and what a clean re-scan does and does not prove.",
 };
 
 /*
@@ -24,7 +24,7 @@ const SHORT: { lead: string; rest: string }[] = [
   { lead: "JavaScript and TypeScript only.", rest: "Every other language is not read at all." },
   { lead: "Data flow is traced inside one function.", rest: "Input that passes through a helper or another file is not followed." },
   { lead: `Git history means the last ${F.historyCommits} commits`, rest: "of the default branch. Older commits and other branches are not read." },
-  { lead: "“Verified” means the re-scan is clean,", rest: "not that the patched code still behaves the same. Review every patch." },
+  { lead: "A clean re-scan means the finding is gone,", rest: "not that the app still behaves the same. Review and test every patch." },
   { lead: "A clean report means these rules found nothing.", rest: "It does not mean the code is secure." },
 ];
 
@@ -34,7 +34,7 @@ const TOC = [
   { id: "not-checked", label: "What isn't checked at all" },
   { id: "secrets", label: "Secrets and git history" },
   { id: "caps", label: "Size and time limits" },
-  { id: "patches", label: "Patches and “verified”" },
+  { id: "patches", label: "Patches and the re-scan" },
   { id: "ai", label: "The optional AI" },
   { id: "fix-pr", label: "Fix PR" },
   { id: "hosted", label: "Hosted and local" },
@@ -86,7 +86,7 @@ const CAPS: { limit: string; value: string; reached: string }[] = [
   {
     limit: "Code findings per rule, per file",
     value: `${F.maxPerRulePerFile}`,
-    reached: "Further ones in that file are not reported, and that rule gets no verified patch in that file.",
+    reached: "Further ones in that file are not reported, and that rule gets no patch in that file.",
   },
   {
     limit: "Findings listed",
@@ -148,7 +148,7 @@ export default function LimitationsPage() {
             <p className={styles.lead}>
               A security tool that hides its blind spots gives you false confidence. This page lists what Drydock
               doesn&apos;t read, what its rules can&apos;t follow, the hard limits on every scan, and what a
-              &ldquo;verified&rdquo; patch does and doesn&apos;t prove. Every number on it comes from the code.
+              re-scanned patch does and doesn&apos;t prove. Every number on it comes from the code.
             </p>
           </header>
 
@@ -363,19 +363,19 @@ export default function LimitationsPage() {
 
           <Block
             id="patches"
-            title="Patches, and what “verified” means"
-            summary="A verified patch passed three automatic checks. That is useful, and it is less than a test suite."
+            title="Patches, and what the re-scan proves"
+            summary="A re-scanned patch passed three automatic checks. That is useful, and it is less than a test suite."
           >
             <ul className={styles.list}>
-              <Item lead="“Verified” means three checks on the patched code.">
+              <Item lead="The re-scan makes three checks on the patched code.">
                 It still parses, the same rule no longer reports the finding, and no other finding appears. These
                 re-run Drydock&apos;s own rules. Nothing is type-checked, built, run or tested.
               </Item>
               <Item lead="It does not mean the app still behaves the same.">
-                NodeGoat&apos;s open-redirect patch passes all three checks and also breaks the app&apos;s one intended
-                external link: the &ldquo;Learning Resources&rdquo; menu item sends{" "}
-                <code>/learn?url=https://www.khanacademy.org/…</code>, which now lands on <code>/</code>. Review every
-                patch before you apply it.
+                An earlier version of the open-redirect patch passed all three checks on NodeGoat and still broke its
+                &ldquo;Learning Resources&rdquo; link. Drydock now looks for links in the code and page templates that
+                a redirect patch would break, and allows or lists them. It can&apos;t see links kept in a database or
+                sent by email, and other patches can change behaviour too. Review and test every patch.
               </Item>
               <Item lead="A patch is only as checked as its rule is precise.">
                 The path traversal rule accepts any <code>basename(</code> or <code>startsWith(</code> in the function,
@@ -426,7 +426,7 @@ export default function LimitationsPage() {
             </ul>
           </Block>
 
-          <Block id="fix-pr" title="Fix PR" summary="Opens one pull request with the verified patches you pick. Narrow on purpose.">
+          <Block id="fix-pr" title="Fix PR" summary="Opens one pull request with the re-scanned patches you pick. Narrow on purpose.">
             <ul className={styles.list}>
               <Item lead="Only repositories your token can push to.">
                 There is no forking in this version. Archived repositories are refused. The pull request targets the

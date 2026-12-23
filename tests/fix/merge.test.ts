@@ -92,7 +92,7 @@ describe("merge: the stored NodeGoat report", () => {
     assert.equal(fixes.length, 5);
     assert.equal(included.length, 5);
     assert.equal(skipped.length, 0);
-    assert.equal(text.match(/^\+.*Number\(req\.body\./gm)?.length, 3);
+    assert.equal(text.match(/^\+.*Number\(String\(req\.body\./gm)?.length, 3);
     assert.ok(!/^\+.*eval\(/m.test(text));
   });
 });

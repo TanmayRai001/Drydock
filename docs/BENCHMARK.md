@@ -214,9 +214,9 @@ Shop's 9 patches in `data/static/codefixes` are challenge answer snippets, not r
 
 | Patch | Fixes it? | Keeps behaviour? |
 |---|---|---|
-| NodeGoat `contributions.js` 32–34: `eval(req.body.x)` → `Number(req.body.x)` (×3) | Yes | Yes for numbers (decimals, `1e3` and hex parse as before); the existing `isNaN` check still rejects junk. Difference: an empty field now reads as 0 instead of being rejected, which the summary says |
+| NodeGoat `contributions.js` 32–34: `eval(req.body.x)` → `Number(String(req.body.x).trim() \|\| NaN)` (×3) | Yes | Yes for numbers (decimals, `1e3` and hex parse as before); the existing `isNaN` check still rejects junk. an empty field is still rejected (before D25 it read as 0) |
 | NodeGoat `allocations-dao.js` 78: `$where` → `{ userId: parsedUserId, stocks: { $gt: Number(threshold) } }` | Yes | Yes: `parsedUserId` is already an integer, and JS compared `this.stocks > '5'` numerically, as `$gt: Number(…)` does |
-| NodeGoat `routes/index.js` 72: redirect only to same-site paths, else `/` | Yes | **No, for the one intended use:** the "Learning Resources" menu link sends `/learn?url=https://www.khanacademy.org/…`, which now lands on `/`. The follow-up says to use an origin allow-list if external targets are needed; a human has to pick it |
+| NodeGoat `routes/index.js` 72: redirect only to same-site paths or the one Khan Academy address the app links to, else `/` | Yes | Yes. Before D25 the patch blocked that address too and broke the "Learning Resources" menu link |
 | DVNA `appHandler.js` 39: `exec('ping -c 2 ' + address)` → `execFile('ping', ['-c', '2', address])` | Yes (shell injection) | Yes; the callback signature is the same. The follow-up warns that an address starting with `-` can still be read as a ping option |
 | DVNA `appHandler.js` 218: `serialize.unserialize(…)` → `JSON.parse(…)` | Yes | Yes for product lists (plain JSON); only payloads with embedded functions (the exploit) differ |
 | DVNA `appHandler.js` 11: `"… login='" + login + "'"` → `"… login=?"` + `replacements: [req.body.login]` | Yes | Yes; Sequelize quotes the value |
@@ -230,8 +230,8 @@ Shop's 9 patches in `data/static/codefixes` are challenge answer snippets, not r
 | Juice Shop `server.ts` 183: both `cors()` calls → `cors({ origin: allowedOrigins })` from `CORS_ORIGINS` | Yes | Same-origin use (how Juice Shop serves its front end) is unchanged; other sites are blocked until `CORS_ORIGINS` is set, as the follow-up says |
 | Juice Shop Angular components (9 sites) and `hacking-instructor/index.ts`: value wrapped in `DOMPurify.sanitize(…)` before `bypassSecurityTrustHtml` / `innerHTML` | Yes | Mostly: formatting, links and the captcha SVG survive DOMPurify's defaults. DOMPurify is not a Juice Shop dependency, so each patch carries "npm install dompurify" as a follow-up and won't build until it's added. Three of these sites were judged FPs above (app-authored HTML); sanitising them is harmless but unnecessary |
 
-Verdict: all 38 shown patches remove the vulnerability. 37 keep the app's behaviour for normal input; the
-NodeGoat redirect patch breaks the app's one intended external link. 10 of the 38 (the DOMPurify patches)
+Verdict: all 38 shown patches remove the vulnerability and, by reading the code, keep the app's behaviour for
+normal input. Only NodeGoat was also run, before and after its five patches: 25 ordinary requests behaved the same. 10 of the 38 (the DOMPurify patches)
 need a new dependency installed before they build, which their follow-up says.
 
 ### Limits of verification

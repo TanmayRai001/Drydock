@@ -73,7 +73,7 @@ Current features only: repo scan, the rule families plus secret detection, the 2
 
 Rules for the fix features:
 
-- "Verified" is used only for a patch whose verification passed, and the badge's disclosure lists the three checks it means: parses, the finding is gone, no new findings. Never "safe", "secure" or "tested": nothing is run, and the checks don't prove behaviour is kept. Every patch view says to review it.
+- "Re-scan clean" (not "verified", see D25) is used only for a patch whose re-scan passed, and the badge's disclosure lists the three checks it means: parses, the finding is gone, no new findings. Never "safe", "secure" or "tested": nothing is run, and the checks don't prove behaviour is kept. Every patch view says to review it.
 - An AI patch says it is an AI draft, and its badge says it was re-checked on the captured code region, not the whole file. The Fix PR text says the server re-checked each file at the base commit, because it did.
 - The landing diff (`VerifiedFix.tsx`) is the real SQL patch from the demo report, not a mock-up; tests/demo checks that it matches `src/data/examples/demo.json`.
 - Leaked keys never get a patch or a "fixed" state: the copy always says to rotate the key, because deleting it from the code doesn't un-leak it.

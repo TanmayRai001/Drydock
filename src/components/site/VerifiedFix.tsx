@@ -99,7 +99,7 @@ export function VerifiedFix() {
                 <span className={styles.verifiedMark}>
                   <Check />
                 </span>
-                Verified: re-scan clean
+                Re-scan clean: finding gone
               </span>
               <span className={styles.source}>SQL fix from demo/notes-api, the example repo built to be insecure</span>
             </figcaption>
@@ -126,7 +126,7 @@ export function VerifiedFix() {
             <dl className={styles.then}>
               <div>
                 <dt>Fix PR</dt>
-                <dd>Send verified patches to a pull request on a repo you own.</dd>
+                <dd>Send re-scanned patches to a pull request on a repo you own.</dd>
               </div>
               <div>
                 <dt>AI explanations, optional</dt>

@@ -1,4 +1,4 @@
-// Records the captioned demo video in docs/demo/ (about 72 s, 1280x720, no audio).
+// Records the captioned demo video in docs/demo/ (about 74 s, 1280x720, no audio).
 //
 //   npm run build && npx next start -p 3000      # in one terminal
 //   node scripts/record-demo.cjs http://localhost:3000 /tmp/demo-out
@@ -72,7 +72,7 @@ const W = 1280, H = 720;
   await wait(1500);
   const diff = p.locator('figure:has([aria-label="Diff layout"])').locator('visible=true').first();
   if (await diff.count()) { await scrollToEl(diff, 200, 1400); }
-  await caption('A patch is shown only after a re-scan proves the finding is gone.');
+  await caption('A patch is shown only after a re-scan finds the problem gone.');
   await wait(4500);
 
   // 4. History secret

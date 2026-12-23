@@ -23,7 +23,7 @@ export function FixSection({ finding: f }: { finding: Finding }) {
     <div className={styles.fix} role="group" aria-labelledby={headingId}>
       <div className={styles.head}>
         <h5 className={styles.label} id={headingId}>
-          {verified ? "Verified fix" : "Fix it with your AI coding tool"}
+          {verified ? "Re-scanned fix" : "Fix it with your AI coding tool"}
         </h5>
         {verified && <SourceChip source={f.patch!.source} />}
       </div>
@@ -44,10 +44,10 @@ export function FixSection({ finding: f }: { finding: Finding }) {
 /* ----------------------------------------------------------------------------------------- */
 
 function SourceChip({ source }: { source: Patch["source"] }) {
-  return <span className={styles.source}>{source === "ai" ? "AI draft · verified" : "Rule template"}</span>;
+  return <span className={styles.source}>{source === "ai" ? "AI draft · re-scanned" : "Rule template"}</span>;
 }
 
-/** Chartreuse "Verified" mark with a hover/focus explanation and a disclosure of the checks. */
+/** Chartreuse "Re-scan clean" mark with a hover/focus explanation and a disclosure of the checks. */
 export function VerifiedBadge({ verification, source = "rule" }: { verification: PatchVerification; source?: Patch["source"] }) {
   const tipId = useId();
   const [tip, setTip] = useState(false);
@@ -74,15 +74,15 @@ export function VerifiedBadge({ verification, source = "rule" }: { verification:
         }}
       >
         <CheckIcon />
-        Verified: re-scan clean
+        Re-scan clean: finding gone
         <svg className={styles.verifyChevron} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
           <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </summary>
       <span id={tipId} role="tooltip" className={styles.tip} data-show={tip || undefined}>
         {source === "ai"
-          ? "Drydock applied this AI patch to a copy of the captured code region and re-ran its checks there."
-          : "Drydock applied this patch to a copy of the file and re-ran its checks."}
+          ? "Drydock applied this AI patch to a copy of the captured code region and re-ran its checks there. It did not run your app."
+          : "Drydock applied this patch to a copy of the file and re-ran its checks. It did not run your app."}
       </span>
       <div className={styles.verifyBody}>
         <ul className={styles.checks} role="list">
@@ -99,7 +99,7 @@ export function VerifiedBadge({ verification, source = "rule" }: { verification:
           ))}
         </ul>
         {verification.note && <p className={styles.verifyNote}>{verification.note}</p>}
-        <p className={styles.verifyNote}>Checked statically: nothing from the repository was run.</p>
+        <p className={styles.verifyNote}>Checked by reading the code. Nothing from the repository was run, so test your app before you merge.</p>
       </div>
     </details>
   );

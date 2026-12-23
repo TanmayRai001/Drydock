@@ -213,7 +213,7 @@ export default function BenchmarkPage() {
             </ul>
             <p className={`${styles.text} ${styles.more}`}>
               What the scanner doesn&apos;t see beyond the code rules (file types, git history depth, size and time
-              caps, what a verified patch proves) is on the <Link href="/limitations">limitations page</Link>.
+              caps, what a clean re-scan proves) is on the <Link href="/limitations">limitations page</Link>.
             </p>
           </section>
 

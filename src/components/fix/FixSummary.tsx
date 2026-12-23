@@ -37,8 +37,8 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
     const entries = items.map((it) => ({ patch: it.patch, known: knownLines(it.finding) }));
     const left = combinedPatchText(entries).skipped.length;
     return combinedPatchText(entries, [
-      `Drydock verified patches for ${repoLabel}${result.commit ? ` at ${result.commit.slice(0, 12)}` : ""}`,
-      "Each patch was re-scanned clean by Drydock on its own. Review before committing.",
+      `Drydock patches for ${repoLabel}${result.commit ? ` at ${result.commit.slice(0, 12)}` : ""}`,
+      "Each patch was re-scanned on its own: the finding is gone. The app was not run, so test it before you merge.",
       ...(left ? [`${left} more not included: they change the same lines as a patch in this file.`] : []),
       "Apply from the repository root: git apply " + fileName,
     ]);
@@ -57,12 +57,12 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
   return (
     <div className={styles.row}>
       <div className={styles.main}>
-        <h3 className={styles.title}>Verified fixes</h3>
+        <h3 className={styles.title}>Re-scanned fixes</h3>
         <p className={styles.stat}>
           <span className={styles.num}>
             {n} of {total}
           </span>{" "}
-          {total === 1 ? "finding has" : "findings have"} a verified fix
+          {total === 1 ? "finding has" : "findings have"} a re-scanned fix
         </p>
         <div className={styles.meter} aria-hidden="true">
           <span style={{ flexGrow: n }} className={styles.meterOn} />
@@ -70,9 +70,9 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
         </div>
         <p className={styles.fine} id={noneId}>
           {n
-            ? "Drydock applied each patch to a copy of the file and re-ran its checks: it parses, the finding is gone and nothing new appeared." +
+            ? "Drydock applied each patch to a copy of the file and re-ran its checks: it parses, the finding is gone and nothing new appeared. It did not run your app, so test it before you merge." +
               (aiCount ? " AI patches were re-checked on the code region captured with the finding, not the whole file." : "")
-            : "No verified patches for these findings. Every finding has a fix prompt you can paste into your AI coding tool."}
+            : "No re-scanned patches for these findings. Every finding has a fix prompt you can paste into your AI coding tool."}
         </p>
         {leftOut > 0 && (
           <p className={styles.fine}>

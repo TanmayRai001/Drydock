@@ -3,6 +3,7 @@ import type * as t from "@babel/types";
 import { isCall, isFunction, isMember, keyName, memberPath, propName, stringValue, unwrap } from "../../detectors/code/ast";
 import { enclosingStatement, freshName, mentions, quote, responseName, src, walk, type Node } from "../ast";
 import type { Edit } from "../edit";
+import { redirectLinks, type RedirectLinks } from "../links";
 import { dependencies, insertAtModuleScope, insertBeforeNode, insertBeforeStatement, locate, scopeOf, semi } from "./common";
 import { ensureBinding } from "./imports";
 import { stringParts } from "./sql";
@@ -156,6 +157,45 @@ function noCalls(n: Node): boolean {
   return ok;
 }
 
+const HTTP_METHODS = new Set(["get", "all", "use"]);
+/** More outside addresses than this need a real allow-list, designed by a person. */
+const MAX_ALLOWED = 10;
+
+/** The route a handler is registered on, from app.get("/learn", ...); null when it isn't inline. */
+function routeOf(parents: Node[]): string | null {
+  for (let i = parents.length - 1; i >= 0; i--) {
+    const p = parents[i];
+    if (!isCall(p)) continue;
+    const c = unwrap(p.callee as Node);
+    const first = p.arguments[0] as Node | undefined;
+    const path = first ? stringValue(first) : null;
+    if (c && isMember(c) && HTTP_METHODS.has(propName(c) ?? "") && path && /^\/[\w\-./:]*$/.test(path)) return path;
+  }
+  return null;
+}
+
+/** The query parameter the target comes from: "url" for req.query.url or searchParams.get("url"). */
+function queryParam(ctx: TemplateCtx): string | null {
+  const label = ctx.finding.flow?.[0]?.label ?? "";
+  const m = /\bquery(?:\??\.|\[["'])([\w-]{1,60})/.exec(label) ?? /[sS]earchParams\.get\(["']([\w-]{1,60})["']/.exec(label) ?? /\bsearchParams\??\.(?!get\b)([\w-]{1,60})/.exec(label);
+  return m ? m[1] : null;
+}
+
+const some = (list: string[]) => list.slice(0, 3).join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : "");
+
+function redirectFollowUps(links: RedirectLinks | null): string[] {
+  const out: string[] = [];
+  if (links && links.allowed.length > 0) {
+    const n = links.allowed.length;
+    out.push(`This app links to ${n === 1 ? "an outside address" : `${n} outside addresses`} through this redirect (${some(links.allowed.map((a) => a.where))}), so the patch still allows ${n === 1 ? "it" : "them"}. Check the list, and add any other address you need.`);
+  }
+  if (links && links.unclear.length > 0) {
+    out.push(`This may break a link: ${some(links.unclear)} may send people to another site through this redirect. If so, add those addresses to an allow-list, or the link will go to "/" instead.`);
+  }
+  if (out.length === 0) out.push("Links that use this redirect to reach another site will now go to \"/\". If you have any (for example in emails or stored in a database), compare the full address against an allow-list.");
+  return out;
+}
+
 export const redirectTemplate: Template = (ctx) => {
   // A guard (allow-list) in the handler means external redirects may be intended: leave it to a human.
   if (ctx.finding.confidence !== "high") return null;
@@ -177,23 +217,42 @@ export const redirectTemplate: Template = (ctx) => {
   // newlines from URLs, so "/\t/evil.example" would become "//evil.example" where a framework
   // writes the Location header as is. The value is always a string (a query array would not be).
   const RE = "/^\\/(?![\\/\\\\])[^\\x00-\\x20\\x7f]*$/";
+  const param = queryParam(ctx);
+  const code = ctx.files.filter((f) => f.kind === "code" && !f.inTestCode);
+  const links = param ? redirectLinks(routeOf(loc.parents), param, [...(ctx.markup ?? []), ...code]) : null;
+  const urls = links?.allowed.map((a) => a.url) ?? [];
+  if (urls.length > MAX_ALLOWED) return null;
+  const list = freshName(src(ctx.content, scopeOf(loc)), "allowedRedirects");
+  const listLines = urls.length === 0 ? [] : [
+    "// Other sites this app links to. Everything else must be a path on this site.",
+    ...(urls.length === 1
+      ? [`const ${list} = [${quote(urls[0], ctx.style)}]${semi(ctx.style)}`]
+      : [`const ${list} = [`, ...urls.map((u) => `${ctx.style.indent}${quote(u, ctx.style)},`), `]${semi(ctx.style)}`]),
+  ];
   const edits: Edit[] = [];
   let v: string;
-  if (unwrap(target)?.type === "Identifier") v = `String(${src(ctx.content, target)})`;
-  else {
+  if (unwrap(target)?.type === "Identifier") {
+    v = `String(${src(ctx.content, target)})`;
+    if (listLines.length > 0) {
+      const ins = insertBeforeStatement(ctx, loc, listLines);
+      if (!ins) return null;
+      edits.push(ins);
+    }
+  } else {
     v = freshName(src(ctx.content, scopeOf(loc)), "redirectTarget");
     const ins = insertBeforeStatement(ctx, loc, [
-      `// Only same-site paths such as "/account": "//evil.example" and "/\\evil.example" are other sites.`,
+      ...listLines,
+      `// ${urls.length > 0 ? "Paths" : "Only same-site paths"} such as "/account" are fine: "//evil.example" and "/\\evil.example" are other sites.`,
       `const ${v} = String(${src(ctx.content, target)})${semi(ctx.style)}`,
     ]);
     if (!ins) return null;
     edits.push(ins);
   }
-  edits.push({ start: target.start ?? 0, end: target.end ?? 0, text: `${RE}.test(${v}) ? ${v} : ${q}/${q}` });
+  edits.push({ start: target.start ?? 0, end: target.end ?? 0, text: `${urls.length > 0 ? `${list}.includes(${v}) || ` : ""}${RE}.test(${v}) ? ${v} : ${q}/${q}` });
   return {
     edits,
-    summary: "Only follows the redirect when the target is a path on this site (a single \"/\" first, no spaces or control characters); anything else, such as a full URL to another site, goes to \"/\" instead.",
-    followUps: ["If you need to redirect to a few external sites, compare the full origin against an allow-list instead."],
+    summary: `Only follows the redirect when the target is a path on this site (a single "/" first, no spaces or control characters)${urls.length > 0 ? ` or ${urls.length === 1 ? "the one outside address" : "one of the outside addresses"} this app links to` : ""}; anything else goes to "/" instead.`,
+    followUps: redirectFollowUps(links),
   };
 };
 

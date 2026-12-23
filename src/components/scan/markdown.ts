@@ -78,8 +78,8 @@ function findingBlock(f: Finding): string {
 function patchBlock(f: Finding): string[] {
   const p = f.patch!;
   const out: string[] = [];
-  const source = p.source === "ai" ? "AI draft, verified" : "rule template";
-  out.push(`**Verified fix** (${source}; re-scan clean: parses, finding gone, no new issues)${p.summary ? `: ${md(p.summary)}` : ""}`, "");
+  const source = p.source === "ai" ? "AI draft" : "rule template";
+  out.push(`**Re-scanned fix** (${source}; parses, finding gone, no new issues; the app was not run)${p.summary ? `: ${md(p.summary)}` : ""}`, "");
   const { first, rest } = orderFollowUps(f, p.followUps ?? []);
   if (first) out.push(`**Do this first:** ${md(first)}`, "");
   const diff = patchText(p, knownLines(f)).replace(/\n$/, "");
@@ -108,7 +108,7 @@ export function buildMarkdown(result: ScanResult, label?: string): string {
     `- Repository: ${GITHUB_REPO_URL.test(result.target) ? result.target : inlineCode(result.target)}`,
     ...(result.commit ? [`- Commit: ${inlineCode(shortSha(result.commit))}`] : []),
     `- Score: **${result.score}/100 (grade ${result.grade})**`,
-    `- Verified fixes: ${result.findings.filter((f) => isVerified(f.patch)).length} of ${result.findings.length} findings`,
+    `- Re-scanned fixes: ${result.findings.filter((f) => isVerified(f.patch)).length} of ${result.findings.length} findings`,
     `- Scanned ${result.stats.filesScanned} files (${result.stats.filesSkipped} skipped) and ${result.stats.commitsScanned} commits in ${formatDuration(result.stats.durationMs)}`,
     "",
   );
@@ -134,7 +134,7 @@ export function buildMarkdown(result: ScanResult, label?: string): string {
     lines.push("## Fix these first", "");
     top.forEach((f, i) =>
       lines.push(
-        `${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — ${inlineCode(`${f.file}:${f.line}`)}${isVerified(f.patch) ? " · verified fix below" : ""}`,
+        `${i + 1}. **${md(f.title)}** (${SEVERITY_LABEL[f.severity]}) — ${inlineCode(`${f.file}:${f.line}`)}${isVerified(f.patch) ? " · fix below" : ""}`,
       ),
     );
     lines.push("");

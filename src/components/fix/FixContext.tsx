@@ -181,7 +181,7 @@ export function FixProvider({ children, announce: announceProp }: { children: Re
           setEntries((e) => ({ ...e, [finding.id]: { state: "done", result } }));
           announce(
             result.explanation || result.patch
-              ? `AI answer ready${isVerified(result.patch) ? ", with a verified patch" : ""}.`
+              ? `AI answer ready${isVerified(result.patch) ? ", with a re-scanned patch" : ""}.`
               : "The AI didn't return an explanation.",
           );
         })

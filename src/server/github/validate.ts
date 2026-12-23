@@ -98,7 +98,7 @@ function validatePatch(raw: unknown, i: number): ValidPatch {
     fail(`${where}"verification" must have boolean "parses" and "findingGone" and a whole-number "newFindings".`);
   }
   if (!ver.parses || !ver.findingGone || ver.newFindings !== 0) {
-    fail(`patches[${i}] is marked verified but its checks did not all pass. Only verified patches can be opened as a pull request.`);
+    fail(`patches[${i}] is marked as passing but its checks did not all pass. Only patches with a clean re-scan can be opened as a pull request.`);
   }
   if (ver.note !== undefined && (typeof ver.note !== "string" || ver.note.length > L.maxSummaryChars)) fail(`${where}verification."note" must be a short string.`);
 
