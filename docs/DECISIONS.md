@@ -139,3 +139,10 @@ A running record of what was chosen, what was rejected, and why. Read it top to 
 
 - **Chosen:** with `SHIPCHECK_PROXY_HOPS=N`, the rate-limit key is the N-th `X-Forwarded-For` entry from the right of the whole header, and anything else (no entry, an invalid one) shares one `unknown` bucket. `X-Real-IP` is only consulted when no proxies are configured.
 - **Why:** everything to the left of the proxies' entries was written by the client. Trimming the list before counting from the right, as the earlier code did, let a client push the real address out and choose its own key. A key the client can choose is not a rate limit.
+
+## D24. Two patches conflict only when they change the same lines
+
+- **Chosen:** `src/engine/fix/merge.ts` reduces each patch to the lines it really changes. Two patches collide only if those lines overlap, if they insert different code at the same spot (two different imports are fine), or if neighbours declare the same new variable. The identical edit made by two patches is made once. The combined download, the Fix PR dialog, the server's validation and the server's apply step all call the same function.
+- **Rejected:** comparing whole patch regions, as before. A region includes three unchanged lines on each side, so fixes on neighbouring lines always "overlapped". Dropping the context lines instead: `git apply` and moved-code matching need them.
+- **Why:** found by using the product. NodeGoat has three `eval()` calls on three consecutive lines. The report said 5 verified fixes, the download held 3, and only a screen reader announcement said so. Fix PR refused such patches too, partly because a fix's context lines still showed the neighbour's bug, and partly because it miscounted regions that end in a blank line. On NodeGoat, DVNA, Juice Shop and the demo app, the download now holds 45 of 45 verified fixes (39 before), and a re-scan after `git apply` finds exactly 45 fewer issues. If a patch does have to be left out, the page and the file now say so.
+- **Limit:** in the download, each patch was verified on its own, not in combination. Fix PR re-checks the combined file on the server.

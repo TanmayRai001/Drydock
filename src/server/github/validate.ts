@@ -1,3 +1,4 @@
+import { mergePatches } from "@/engine/fix/merge";
 import { parseGitHubUrl } from "@/engine/github-url";
 import { RULES } from "@/engine/rules/catalog";
 import type { PatchVerification } from "@/engine/types";
@@ -66,11 +67,7 @@ export function checkRepoPath(p: unknown): string | null {
   return null;
 }
 
-function normaliseCode(s: string): string {
-  let out = s.replace(/\r\n?/g, "\n");
-  if (out.endsWith("\n")) out = out.slice(0, -1);
-  return out;
-}
+const lf = (s: string) => s.replace(/\r\n?/g, "\n");
 
 function str(obj: Record<string, unknown>, key: string, where: string, max: number, opts: { optional?: boolean; allowEmpty?: boolean } = {}): string | undefined {
   const v = obj[key];
@@ -123,8 +120,14 @@ function validatePatch(raw: unknown, i: number): ValidPatch {
     if (typeof t !== "string") fail(`${where}"${key}" must be a string.`);
     if (utf8Bytes(t) > L.maxPatchTextBytes) fail(`${where}"${key}" must be at most ${L.maxPatchTextBytes / 1024} KB.`);
   }
-  const before = normaliseCode(p.before as string);
-  const after = normaliseCode(p.after as string);
+  let before = lf(p.before as string);
+  let after = lf(p.after as string);
+  // The text may carry the newline that ends its last line. Only drop it when the declared range
+  // says so: a region whose last line is blank ends in a newline too, and that line is real.
+  if (before.endsWith("\n") && before.split("\n").length === endLine - startLine + 2) {
+    before = before.slice(0, -1);
+    if (after.endsWith("\n")) after = after.slice(0, -1);
+  }
   if (before === "") fail(`${where}"before" must not be empty.`);
   if (CODE_CONTROL_RE.test(before) || CODE_CONTROL_RE.test(after)) fail(`${where}"before" and "after" must be text without control characters.`);
   if (before.split("\n").length !== endLine - startLine + 1) {
@@ -210,14 +213,12 @@ export function validateFixPrBody(data: unknown): ValidateResult {
       ids.add(p.findingId);
     }
 
-    // Declared ranges in the same file must not overlap.
+    // Patches to the same file must not change the same lines (nearby lines are fine).
     const byFile = new Map<string, ValidPatch[]>();
     for (const p of patches) byFile.set(p.file, [...(byFile.get(p.file) ?? []), p]);
     for (const [file, list] of byFile) {
-      const sorted = [...list].sort((a, b) => a.startLine - b.startLine);
-      for (let k = 1; k < sorted.length; k++) {
-        if (sorted[k].startLine <= sorted[k - 1].endLine) fail(`Two patches overlap in ${JSON.stringify(file)} (lines ${sorted[k - 1].startLine}-${sorted[k - 1].endLine} and ${sorted[k].startLine}-${sorted[k].endLine}). Send one of them.`);
-      }
+      const [clash] = mergePatches(list, (p) => p).skipped;
+      if (clash) fail(`Two patches change the same lines in ${JSON.stringify(file)} (within lines ${clash.startLine}-${clash.endLine}). Send one of them.`);
     }
 
     return { ok: true, input: { owner: parsed.owner, repo: parsed.repo, commit, title, token, patches } };

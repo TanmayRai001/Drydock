@@ -41,14 +41,14 @@ for interview preparation.
 |---|---|
 | `src/engine/types.ts` | The contract. Every other file passes `Finding`, `ScanResult` and `SourceFile` around. |
 | `src/engine/scan.ts` | The pipeline. Section 4 follows it top to bottom. |
-| [DECISIONS.md](DECISIONS.md) | The "why" for every major choice (D1 to D23). This guide links to it instead of repeating it. |
+| [DECISIONS.md](DECISIONS.md) | The "why" for every major choice (D1 to D24). This guide links to it instead of repeating it. |
 | `src/data/examples/demo.json` | A real scan result. Every worked example below uses its numbers. |
 
 **Do these once before an interview.** They turn "the agent wrote it" into "I ran it and saw it":
 
 ```bash
 npm install
-npm test                                   # 543 tests, about 8 seconds
+npm test                                   # 557 tests, about 8 seconds
 npm run dev                                # then open http://localhost:3000/scan?example=demo
 npx tsx scripts/make-demo-repo.ts /tmp/notes-api
 npm run scan -- /tmp/notes-api             # score 0, grade F, 12 findings, as in demo.json
@@ -651,7 +651,7 @@ Full detail is in [FIX-PR.md](FIX-PR.md). The shape, from `createFixPr`
 
 1. **Validate before any network call** (`validateFixPrBody`, `src/server/github/validate.ts`): at
    most 50 patches, 20 KB each, relative paths with no `..` or `.git`, a known non-secret `ruleId`,
-   no overlaps, a token matching `[A-Za-z0-9_.-]{20,255}` (so it can't inject a header).
+   no two that change the same lines (`mergePatches`, `src/engine/fix/merge.ts`), a token matching `[A-Za-z0-9_.-]{20,255}` (so it can't inject a header).
 2. **Read the repository**: default branch, push permission, archived flag. No push permission means
    403; Shipcheck doesn't fork.
 3. **Resolve the base commit and tree**, then read each touched file through the contents API.
@@ -660,7 +660,7 @@ Full detail is in [FIX-PR.md](FIX-PR.md). The shape, from `createFixPr`
    may have moved). Anything else is a 409 and nothing is written.
 5. **Re-check on the server** (`recheckFile`, `src/engine/fix/recheck.ts:53`): the original file must
    report the claimed rule inside the patched lines, the patched file must parse, the rule must be gone
-   from the replaced lines, and no rule may gain findings. 20 s budget for the request.
+   from the changed lines, and no rule may gain findings. 20 s budget for the request.
 6. **Write with the Git Data API**: one blob per file, one tree on top of the base tree, one commit.
 7. **Create the branch last**, pointing straight at the finished commit, then open the pull request.
    If opening the PR fails, the branch is deleted.
@@ -797,7 +797,7 @@ renders user-supplied HTML.
 
 **Unit tests.** `npm test` runs `tsx --test "tests/**/*.test.ts"`: Node's built-in test runner, with
 `tsx` compiling TypeScript on the fly, so there's no Jest or Vitest to configure. At `b8a4e96` it
-runs 543 tests in 79 suites in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
+ran 543 tests in 79 suites (557 tests since [D24]) in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
 `scanRule(rule, code, path)` runs the detector on an inline snippet, and `flowStr(finding)` turns a
 flow into a string like `source:3:req.query.id > pass:4:userId > sink:6:pool.query(…)` that is easy to
 assert. Tests that need git build temporary repositories, and GitHub tests use a fake API that records
@@ -1059,7 +1059,7 @@ built it with AI coding agents: my job was scoping, directing, reviewing and ver
   behaviour for normal input.
 - Hardened the scanner against hostile repositories (sandboxed git, pre-checkout size checks, linear
   regexes, in-engine secret redaction) through three review rounds that fixed **32** security and
-  correctness issues, each with a regression test (**543** automated tests).
+  correctness issues, each with a regression test (**557** automated tests).
 - Directed AI coding agents through scoping, parallel builds against shared contracts, and independent
   review; shipped CI (typecheck, lint, tests, Playwright + axe accessibility checks, Docker smoke test).
 
@@ -1287,3 +1287,4 @@ store, and keep the web tier stateless.
 [D21]: DECISIONS.md#d21-check-the-size-of-a-clones-work-tree-before-writing-it
 [D22]: DECISIONS.md#d22-caps-that-keep-work-proportional-to-what-is-shown
 [D23]: DECISIONS.md#d23-behind-trusted-proxies-only-the-proxies-own-entry-identifies-the-client
+[D24]: DECISIONS.md#d24-two-patches-conflict-only-when-they-change-the-same-lines

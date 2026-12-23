@@ -55,7 +55,7 @@ describe("diff", () => {
   it("combines patches with offsets and skips overlaps", () => {
     const p1 = { file: "src/a.ts", startLine: 5, endLine: 9, before: region(5, 9), after: region(5, 9).replace("line 6", "six\nsix b\nsix c") };
     const p2 = { file: "src/a.ts", startLine: 12, endLine: 14, before: region(12, 14), after: region(12, 14).replace("line 13\n", "") };
-    const p3 = { file: "src/a.ts", startLine: 8, endLine: 13, before: region(8, 13), after: "x" };
+    const p3 = { file: "src/a.ts", startLine: 6, endLine: 13, before: region(6, 13), after: "x" };
     const p4 = { file: "b c.js", startLine: 1, endLine: 2, before: region(1, 2), after: "one\ntwo" };
     assert.ok(overlaps(p1, p3));
     const known = new Map(file.map((t, i) => [i + 1, t] as [number, string]));

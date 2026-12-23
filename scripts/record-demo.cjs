@@ -6,6 +6,7 @@
 //
 // Needs Playwright with Chromium (resolved from a global install or NODE_PATH, as the e2e tests do)
 // and network access to github.com for the live NodeGoat scan. Captions are injected into the page.
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-unused-expressions -- a standalone CommonJS script */
 const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://localhost:3000';
 const OUT = process.argv[3] || __dirname + '/out';

@@ -19,7 +19,8 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
    `verified` flag is only a first filter: the server checks again in step 4b. File paths
    must be relative, with no `..`, `.` or empty segments, no leading `/`, no `.git` segment, no
    backslashes and no control characters. `before` must have exactly `endLine - startLine + 1`
-   lines. Patches in the same file must not overlap. The repository URL goes through the same
+   lines. Patches in the same file must not change the same lines; fixes on
+   neighbouring lines are fine (D24 in [DECISIONS.md](DECISIONS.md)). The repository URL goes through the same
    parser as scans (`src/engine/github-url.ts`).
 2. **Read the repository** (`GET /repos/{owner}/{repo}`) to get the default branch, the push
    permission and the archived flag. If you cannot push, or the repository is archived, the request
@@ -35,8 +36,8 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
      one match is replaced;
    - if there is no match, or more than one, the result is `409 conflict` and **nothing is created**.
 
-   Patches in one file are applied bottom-up so line numbers stay valid. Patches that overlap after
-   being moved are a conflict. Lines are compared without their line endings, so CRLF files match.
+   Only the lines a patch really changes are written, bottom-up so line numbers stay valid. Patches
+   that change the same lines after being moved are a conflict. Lines are compared without their line endings, so CRLF files match.
    Lines that aren't changed keep their original bytes, and new lines use the file's main line
    ending. A UTF-8 byte-order mark is kept.
 4b. **Re-check every patched file on the server** (`src/engine/fix/recheck.ts`). The client's
@@ -44,7 +45,7 @@ no GitHub app, no OAuth client and no server-side secrets, so the feature costs 
    code region only. So Shipcheck runs its own rules on the whole file before and after patching,
    statically (nothing from the repository is run). For each patch: the original file must report
    the claimed rule inside the patch's lines, the patched file must still parse, that rule must no
-   longer fire in the replaced lines, and no rule may report more issues in the file than before
+   longer fire in the changed lines, and no rule may report more issues in the file than before
    (minus the ones fixed). Files Shipcheck doesn't analyse (not JavaScript or TypeScript, minified,
    vendored, too large) are refused. Any failure is `409 conflict` and **nothing is created**. The
    re-check has a 20 second budget for the whole request. It looks at one file at a time, so an

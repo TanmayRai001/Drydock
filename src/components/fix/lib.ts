@@ -28,7 +28,8 @@ export function orderFollowUps(f: Pick<Finding, "ruleId" | "commit">, followUps:
 /** Lines of the original file the scan captured (context window and snippet), for patch context. */
 export function knownLines(f: Pick<Finding, "context" | "snippet">): KnownLines {
   const m = new Map<number, string>();
-  for (const l of f.snippet ?? []) m.set(l.n, l.text);
+  // Snippets cut lines over 240 characters for display (ending in " …"), so those aren't the file's text.
+  for (const l of f.snippet ?? []) if (!(l.text.length > 240 && l.text.endsWith(" …"))) m.set(l.n, l.text);
   if (f.context?.code) splitLines(f.context.code).forEach((t, i) => m.set(f.context!.startLine + i, t));
   return m;
 }

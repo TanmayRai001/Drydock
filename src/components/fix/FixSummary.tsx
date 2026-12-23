@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { ScanResult } from "@/engine/types";
 import { combinedPatchText } from "./diff";
 import { useFix } from "./FixContext";
@@ -24,26 +24,33 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
   const { announce, openSettings, providerLabel } = useFix();
   const [prOpen, setPrOpen] = useState(false);
   const noneId = useId();
-  const items: FixItem[] = result.findings.filter((f) => f.patch?.verification?.verified).map((f) => ({ finding: f, patch: f.patch! }));
+  const items: FixItem[] = useMemo(
+    () => result.findings.filter((f) => f.patch?.verification?.verified).map((f) => ({ finding: f, patch: f.patch! })),
+    [result.findings],
+  );
   const total = result.findings.length;
   const n = items.length;
   const aiCount = items.filter((it) => it.patch.source === "ai").length;
 
+  // Built up front so the page can say what the file leaves out before anyone downloads it.
+  const { text, included, skipped } = useMemo(() => {
+    const entries = items.map((it) => ({ patch: it.patch, known: knownLines(it.finding) }));
+    const left = combinedPatchText(entries).skipped.length;
+    return combinedPatchText(entries, [
+      `Shipcheck verified patches for ${repoLabel}${result.commit ? ` at ${result.commit.slice(0, 12)}` : ""}`,
+      "Each patch was re-scanned clean by Shipcheck on its own. Review before committing.",
+      ...(left ? [`${left} more not included: they change the same lines as a patch in this file.`] : []),
+      "Apply from the repository root: git apply " + fileName,
+    ]);
+  }, [items, repoLabel, result.commit, fileName]);
+  const leftOut = skipped.length;
+
   const onDownloadAll = () => {
-    if (!n) return;
-    const { text, included, skipped } = combinedPatchText(
-      items.map((it) => ({ patch: it.patch, known: knownLines(it.finding) })),
-      [
-        `Shipcheck verified patches for ${repoLabel}${result.commit ? ` at ${result.commit.slice(0, 12)}` : ""}`,
-        "Each patch was re-scanned clean by Shipcheck. Review before committing.",
-        "Apply from the repository root: git apply " + fileName,
-      ],
-    );
     if (!text) return;
     download(text, "text/x-diff", fileName);
     announce(
       `Downloaded ${included.length} ${included.length === 1 ? "patch" : "patches"} as ${fileName}.` +
-        (skipped.length ? ` ${skipped.length} left out because they change the same lines as another patch.` : ""),
+        (leftOut ? ` ${leftOut} left out because they change the same lines as another patch.` : ""),
     );
   };
 
@@ -67,6 +74,15 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
               (aiCount ? " AI patches were re-checked on the code region captured with the finding, not the whole file." : "")
             : "No verified patches for these findings. Every finding has a fix prompt you can paste into your AI coding tool."}
         </p>
+        {leftOut > 0 && (
+          <p className={styles.fine}>
+            <strong>
+              The download holds {included.length} of these {n} fixes.
+            </strong>{" "}
+            {leftOut === 1 ? "One changes" : `${leftOut} change`} the same lines as another fix, so they can&apos;t go in one file. Apply the download, then
+            scan again to get the rest.
+          </p>
+        )}
       </div>
       <div className={styles.actions}>
         <button

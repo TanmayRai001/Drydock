@@ -155,6 +155,8 @@ export class FileCtx {
     readonly configSecrets: Map<string, ConfigSecret> = new Map(),
   ) {
     this.lines = file.content.split(/\r?\n/);
+    // The newline that ends the last line does not start another one.
+    if (this.lines.length > 1 && this.lines[this.lines.length - 1] === "") this.lines.pop();
     const p = file.path;
     if (/(^|\/)app\/(.*\/)?route\.[cm]?[jt]sx?$/.test(p)) this.nextKind = "route";
     else if (/(^|\/)app\/(.*\/)?(page|layout|default|template|opengraph-image|twitter-image)\.[cm]?[jt]sx?$/.test(p)) this.nextKind = "page";

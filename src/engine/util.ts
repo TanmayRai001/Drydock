@@ -4,6 +4,8 @@ import type { SnippetLine } from "./types";
 /** Lines around `line` (1-based), with the hit line(s) marked. */
 export function snippetAt(content: string, line: number, context = 3, endLine = line): SnippetLine[] {
   const lines = content.split(/\r?\n/);
+  // The newline that ends the last line does not start another one.
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
   const start = Math.max(1, line - context);
   const end = Math.min(lines.length, endLine + context);
   const out: SnippetLine[] = [];

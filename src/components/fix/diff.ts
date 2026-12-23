@@ -5,6 +5,7 @@
  * Everything is computed from `patch.before` / `patch.after` and the region's `startLine`, so
  * what the viewer shows, what "Copy patch" copies and what ".patch" downloads always agree.
  */
+import { mergePatches, regionLines } from "@/engine/fix/merge";
 import type { Patch } from "@/engine/types";
 
 export type RowKind = "ctx" | "del" | "add";
@@ -431,8 +432,9 @@ export function patchText(patch: PatchLike, known?: KnownLines, context = 3): st
   return `${fileHeader(patch.file)}\n${hunks.map(hunkText).join("\n")}\n`;
 }
 
+/** True when two patches can't both be applied: they change the same lines, not just nearby ones. */
 export function overlaps(a: PatchLike, b: PatchLike): boolean {
-  return a.file === b.file && a.startLine <= b.endLine && b.startLine <= a.endLine;
+  return a.file === b.file && mergePatches([a, b], (p) => p).skipped.length > 0;
 }
 
 export interface PatchEntry<T extends PatchLike> {
@@ -441,9 +443,9 @@ export interface PatchEntry<T extends PatchLike> {
 }
 
 /**
- * One .patch for many patches. Patches to the same file become hunks of one file section with
- * the new-side line numbers shifted by earlier patches. A patch that overlaps one already
- * included can't be applied on top of it, so it is skipped and returned in `skipped`.
+ * One .patch for many patches. All changes to a file become hunks of one file section, and fixes
+ * on neighbouring lines share a hunk. A patch that changes the same lines as one already included
+ * can't be applied with it, so it is skipped and returned in `skipped`.
  */
 export function combinedPatchText<T extends PatchLike>(
   entries: PatchEntry<T>[],
@@ -451,38 +453,64 @@ export function combinedPatchText<T extends PatchLike>(
   context = 3,
 ): { text: string; included: T[]; skipped: T[] } {
   const byFile = new Map<string, PatchEntry<T>[]>();
-  for (const e of entries) {
-    const list = byFile.get(e.patch.file) ?? [];
-    list.push(e);
-    byFile.set(e.patch.file, list);
-  }
+  for (const e of entries) byFile.set(e.patch.file, [...(byFile.get(e.patch.file) ?? []), e]);
   const included: T[] = [];
   const skipped: T[] = [];
   const sections: string[] = [];
   for (const file of [...byFile.keys()].sort()) {
-    const list = [...byFile.get(file)!].sort((x, y) => x.patch.startLine - y.patch.startLine || x.patch.endLine - y.patch.endLine);
-    const taken: PatchEntry<T>[] = [];
-    for (const e of list) {
-      if (taken.some((t) => overlaps(t.patch, e.patch))) skipped.push(e.patch);
-      else taken.push(e);
+    const list = byFile.get(file)!;
+    const merged = mergePatches(list, (e) => e.patch);
+    skipped.push(...merged.skipped.map((e) => e.patch));
+    if (!merged.edits.length) continue;
+    included.push(...merged.included.map((e) => e.patch));
+
+    // Every original line we know: from the scan, and (authoritative) from the patches themselves.
+    const lines = new Map<number, string>();
+    for (const e of list) for (const [n, t] of e.known ?? []) if (!isRedacted(t)) lines.set(n, t);
+    for (const e of list) regionLines(e.patch).before.forEach((t, i) => lines.set(e.patch.startLine + i, t));
+
+    // Reports stored by older versions can end a snippet with an empty line that is only the file's
+    // final newline. It isn't a line git knows, so don't use the last known line if it is blank.
+    // Keep it right after a change, though: a hunk with nothing after the change means "end of file".
+    const lastKnown = Math.max(...lines.keys());
+    const inPatch = list.some((e) => lastKnown < e.patch.startLine + regionLines(e.patch).before.length);
+    if (lines.get(lastKnown) === "" && !inPatch && !merged.edits.some((e) => e.end >= lastKnown)) lines.delete(lastKnown);
+
+    // Group edits whose context touches; `hi` is the first line after the group.
+    const groups: { lo: number; hi: number; edits: typeof merged.edits }[] = [];
+    for (const e of merged.edits) {
+      let lo = e.start;
+      let hi = e.end;
+      while (e.start - lo < context && lines.has(lo - 1)) lo--;
+      while (hi - e.end < context && lines.has(hi)) hi++;
+      const last = groups[groups.length - 1];
+      if (last && lo <= last.hi) {
+        last.hi = Math.max(last.hi, hi);
+        last.edits.push(e);
+      } else groups.push({ lo, hi, edits: [e] });
     }
+
     let offset = 0;
-    const hunks: Hunk[] = [];
-    const used: T[] = [];
-    taken.forEach((e, i) => {
-      // Context may not reach into a neighbour's region: that patch changes those lines first.
-      const min = i > 0 ? taken[i - 1].patch.endLine + 1 : 1;
-      const max = i < taken.length - 1 ? taken[i + 1].patch.startLine - 1 : Infinity;
-      const rows = diffRows(widen(e.patch, e.known, context, min, max));
-      const hs = hunksFor(rows, context, offset);
-      if (!hs.length) return;
-      hunks.push(...hs);
-      used.push(e.patch);
-      const { added, removed } = changeCounts(rows);
-      offset += added - removed;
+    const hunks = groups.map(({ lo, hi, edits }): Hunk => {
+      const out: string[] = [];
+      let at = lo;
+      let delta = 0;
+      const keepUntil = (n: number) => {
+        for (; at < n; at++) out.push(" " + lines.get(at)!);
+      };
+      for (const e of edits) {
+        keepUntil(e.start);
+        for (; at < e.end; at++) out.push("-" + lines.get(at)!);
+        out.push(...e.lines.map((t) => "+" + t));
+        delta += e.lines.length - (e.end - e.start);
+      }
+      keepUntil(hi);
+      const oldLen = hi - lo;
+      const newLen = oldLen + delta;
+      const h = { oldStart: oldLen ? lo : lo - 1, oldLen, newStart: (newLen ? lo : lo - 1) + offset, newLen, lines: out };
+      offset += delta;
+      return h;
     });
-    if (!hunks.length) continue;
-    included.push(...used);
     sections.push(`${fileHeader(file)}\n${hunks.map(hunkText).join("\n")}\n`);
   }
   // git apply ignores text before the first "diff --git" line, so a short header is safe there.

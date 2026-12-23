@@ -263,14 +263,8 @@ async function run(gh: GitHubClient, input: FixPrInput, deps: FixPrDeps, signal?
       throw new FixPrError("bad_request", "Re-checking the patched files took too long, so nothing was opened. Select fewer patches and try again.");
     }
     const targets: RecheckTarget[] = byFile.get(f.file)!.map((p) => {
-      const pl = placements.get(p.findingId);
-      return {
-        id: p.findingId,
-        ruleId: p.ruleId,
-        startLine: pl?.startLine ?? p.startLine,
-        endLine: pl?.endLine ?? p.endLine,
-        newLineCount: p.after === "" ? 0 : p.after.split("\n").length,
-      };
+      const { startLine, endLine, oldRanges, newRanges } = placements.get(p.findingId)!;
+      return { id: p.findingId, ruleId: p.ruleId, startLine, endLine, oldRanges, newRanges };
     });
     const r = recheck(f.file, f.original, f.patchedText, targets);
     if (!r.ok) throw new FixPrError("conflict", `${r.reason} Nothing was opened.`);

@@ -1,3 +1,4 @@
+import { mergePatches } from "@/engine/fix/merge";
 import type { ValidPatch } from "./validate";
 
 /**
@@ -10,8 +11,8 @@ import type { ValidPatch } from "./validate";
  *   3. no match, or several, is a conflict and nothing is changed.
  * Comparison is line by line on text without line terminators, so CRLF files match LF
  * patches. Untouched lines keep their original bytes, including their line endings; new lines
- * use the file's dominant line ending. Patches are applied bottom-up so earlier line numbers
- * stay valid, and patches whose final ranges overlap are a conflict.
+ * use the file's dominant line ending. Only the lines a patch really changes are written, so
+ * fixes on neighbouring lines work together; two that change the same lines are a conflict.
  */
 
 interface Line {
@@ -25,6 +26,10 @@ export interface Placement {
   startLine: number;
   endLine: number;
   relocated: boolean;
+  /** 1-based inclusive ranges this patch changes in the original file (none for pure insertions). */
+  oldRanges: [number, number][];
+  /** The same changes in the patched file (none for pure deletions). */
+  newRanges: [number, number][];
 }
 
 export type ApplyResult =
@@ -64,11 +69,12 @@ export function applyPatchesToFile(content: string, file: string, patches: Valid
   const name = JSON.stringify(file);
 
   const placed: Array<Placement & { patch: ValidPatch }> = [];
+  const ranges = () => ({ oldRanges: [] as [number, number][], newRanges: [] as [number, number][] });
   for (const patch of patches) {
     const want = patch.before.split("\n");
     const at = patch.startLine - 1;
     if (matchesAt(lines, at, want)) {
-      placed.push({ patch, findingId: patch.findingId, startLine: patch.startLine, endLine: patch.endLine, relocated: false });
+      placed.push({ patch, findingId: patch.findingId, startLine: patch.startLine, endLine: patch.endLine, relocated: false, ...ranges() });
       continue;
     }
     const found = findAll(lines, want);
@@ -78,28 +84,42 @@ export function applyPatchesToFile(content: string, file: string, patches: Valid
     if (found.length > 1) {
       return { ok: false, reason: `The code a fix replaces in ${name} has moved and now appears more than once, so it is not clear which copy to change. Scan the repository again to get fresh fixes.` };
     }
-    placed.push({ patch, findingId: patch.findingId, startLine: found[0] + 1, endLine: found[0] + want.length, relocated: true });
+    placed.push({ patch, findingId: patch.findingId, startLine: found[0] + 1, endLine: found[0] + want.length, relocated: true, ...ranges() });
   }
 
   placed.sort((a, b) => a.startLine - b.startLine);
-  for (let k = 1; k < placed.length; k++) {
-    if (placed[k].startLine <= placed[k - 1].endLine) {
-      return { ok: false, reason: `Two fixes in ${name} now touch the same lines, after the code moved. Scan the repository again to get fresh fixes.` };
-    }
+  const merged = mergePatches(placed, (p) => ({ startLine: p.startLine, endLine: p.endLine, before: p.patch.before, after: p.patch.after }));
+  if (merged.skipped.length) {
+    return { ok: false, reason: `Two fixes in ${name} change the same lines, so they can't go into one pull request. If you didn't expect that, the code moved: scan the repository again to get fresh fixes.` };
   }
 
-  // Bottom-up, so the line numbers of the patches above stay valid.
-  for (let k = placed.length - 1; k >= 0; k--) {
-    const { patch, startLine, endLine } = placed[k];
-    const lastEol = lines[endLine - 1].eol;
-    const texts = patch.after === "" ? [] : patch.after.split("\n");
-    const replacement: Line[] = texts.map((text, j) => ({ text, eol: j === texts.length - 1 ? lastEol : dominant }));
-    lines.splice(startLine - 1, endLine - startLine + 1, ...replacement);
+  // Where each change ends up, while the edits are still in file order.
+  let delta = 0;
+  for (const e of merged.edits) {
+    for (const p of e.owners) {
+      if (e.end > e.start) p.oldRanges.push([e.start, e.end - 1]);
+      if (e.lines.length) p.newRanges.push([e.start + delta, e.start + delta + e.lines.length - 1]);
+    }
+    delta += e.lines.length - (e.end - e.start);
+  }
+
+  // Bottom-up, so the line numbers of the edits above stay valid.
+  for (const e of [...merged.edits].reverse()) {
+    // The last new line takes over the ending of the last line it replaces.
+    let lastEol = e.end > e.start ? lines[e.end - 2].eol : dominant;
+    const prev = lines[e.start - 2];
+    if (e.end === e.start && prev && prev.eol === "") {
+      // Inserting after a last line that has no newline.
+      prev.eol = dominant;
+      lastEol = "";
+    }
+    const replacement: Line[] = e.lines.map((text, j) => ({ text, eol: j === e.lines.length - 1 ? lastEol : dominant }));
+    lines.splice(e.start - 1, e.end - e.start, ...replacement);
   }
 
   return {
     ok: true,
     content: lines.map((l) => l.text + l.eol).join(""),
-    placements: placed.map(({ findingId, startLine, endLine, relocated }) => ({ findingId, startLine, endLine, relocated })),
+    placements: placed.map(({ findingId, startLine, endLine, relocated, oldRanges, newRanges }) => ({ findingId, startLine, endLine, relocated, oldRanges, newRanges })),
   };
 }
