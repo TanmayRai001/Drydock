@@ -104,6 +104,20 @@ several instances would each allow the full rate.
    and a scan of `https://github.com/OWASP/NodeGoat` should finish. Then go through the hardening
    checklist below.
 
+## Vercel
+
+Vercel's ordinary Next.js build has no promise of a `git` binary, so Drydock ships
+[`Dockerfile.vercel`](../Dockerfile.vercel), which Vercel builds as a container (a beta feature).
+Import the repository, add the environment variable `PORT=3000` and deploy. `ENV PORT` in the file
+does not change Vercel's routing port. Never add `DRYDOCK_ALLOW_LOCAL`.
+
+- Vercel overwrites `X-Forwarded-For`, so the default rate-limit key is the visitor's address. Leave
+  `DRYDOCK_PROXY_HOPS` and `DRYDOCK_CLIENT_IP_HEADER` unset.
+- Vercel may run several instances, and rate limits are kept per instance, so they are looser than on
+  a single server.
+- Fix PR stays on: a visitor's GitHub token passes through your server for that one request.
+- Not yet tried on Vercel itself. These points come from Vercel's published guides.
+
 ## Render
 
 [`render.yaml`](../render.yaml) describes one free Docker web service. In Render: **New**, then

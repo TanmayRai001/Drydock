@@ -113,6 +113,23 @@ jobs:
           docker logs drydock
           exit 1
 
+      # Vercel builds its own file; prove it builds and serves on port 3000.
+      - name: Build and smoke test the Vercel image
+        run: |
+          docker build -f Dockerfile.vercel -t drydock:vercel .
+          docker run -d --name vercel -p 3001:3000 -e PORT=3000 drydock:vercel
+          for i in $(seq 1 30); do
+            if body=$(curl -fsS http://127.0.0.1:3001/api/health); then
+              echo "$body" | grep -q '"git":true'
+              curl -fsS http://127.0.0.1:3001/api/ai-status | grep -q '"byoKey":false'
+              curl -fsS http://127.0.0.1:3001/ | grep -q 'github.com/TanmayRai001/Drydock'
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs vercel
+          exit 1
+
       - name: Image size
         if: always()
         run: docker image ls drydock:ci
