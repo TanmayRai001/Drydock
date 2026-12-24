@@ -16,3 +16,7 @@ it("keeps local folder scans off on the public site", () => {
 it("tells Vercel to build the container, not a plain Next.js site without git", () => {
   assert.equal(JSON.parse(read("vercel.json")).framework, "container");
 });
+
+it("gives link previews the public address, not localhost", () => {
+  assert.match(read("Dockerfile.vercel"), /^ARG NEXT_PUBLIC_SITE_URL=https:\/\/[a-z0-9.-]+\.vercel\.app$/m);
+});

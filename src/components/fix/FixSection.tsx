@@ -263,9 +263,10 @@ function PromptOnly({ finding: f, unverified }: { finding: Finding; unverified: 
 /* ----------------------------------------------------------------------------------------- */
 
 function AskAi({ finding: f, hasVerified }: { finding: Finding; hasVerified: boolean }) {
-  const { entries, ask, cancel, settings, openSettings, providerLabel } = useFix();
+  const { entries, ask, cancel, settings, openSettings, providerLabel, aiAvailable } = useFix();
   const entry = entries[f.id];
   const off = settings.mode === "off";
+  if (!aiAvailable) return null;
 
   return (
     <div className={styles.ai}>

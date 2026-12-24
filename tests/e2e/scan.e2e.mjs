@@ -280,3 +280,26 @@ describe("scan form", () => {
     });
   });
 });
+
+describe("AI controls follow what the server allows", () => {
+  for (const [name, byoKey, shown] of [["offered when your own key is accepted", true, true], ["hidden when the server offers no AI", false, false]]) {
+    it(name, async () => {
+      await withPage({ viewport: DESKTOP }, async (page) => {
+        await page.route("**/api/ai-status", (route) => route.fulfill({ json: { ollama: { enabled: false }, byoKey } }));
+        const answered = page.waitForResponse("**/api/ai-status");
+        await open(page, "/scan?example=demo");
+        await answered;
+        await findingToggle(page, "server/routes/notes.ts:18").click();
+        const top = page.getByRole("button", { name: /AI explanations/ });
+        const perFinding = page.getByRole("button", { name: /Ask AI to explain/ }).filter({ visible: true });
+        if (shown) {
+          await top.waitFor();
+          await perFinding.first().waitFor();
+        } else {
+          assert.equal(await top.count(), 0);
+          assert.equal(await perFinding.count(), 0);
+        }
+      });
+    });
+  }
+});

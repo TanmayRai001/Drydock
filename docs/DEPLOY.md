@@ -111,7 +111,8 @@ Vercel's ordinary Next.js build has no promise of a `git` binary, so Drydock shi
 `vercel.json` sets the framework to `container`; without it Vercel builds an ordinary Next.js site,
 whose scans fail (`/api/health` reports `"git": false`).
 Import the repository, add the environment variable `PORT=3000` and deploy. `ENV PORT` in the file
-does not change Vercel's routing port. Never add `DRYDOCK_ALLOW_LOCAL`.
+does not change Vercel's routing port. Never add `DRYDOCK_ALLOW_LOCAL`. `Dockerfile.vercel` also sets `NEXT_PUBLIC_SITE_URL`
+(used by link previews) to this project's address: change it if yours differs.
 
 - Vercel overwrites `X-Forwarded-For`, so the default rate-limit key is the visitor's address. Leave
   `DRYDOCK_PROXY_HOPS` and `DRYDOCK_CLIENT_IP_HEADER` unset.
