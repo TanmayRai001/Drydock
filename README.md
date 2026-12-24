@@ -11,6 +11,8 @@ It is built for code written quickly, often with an AI assistant, by people who 
 it. Detection is deterministic: the same repository gets the same report every time, and the code
 is read, never run.
 
+**Try it online:** <https://drydock-six.vercel.app>
+
 **How it works, explained for learners:** [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) walks through every part of the project, end to end.
 
 ![Example report for the demo app, with re-scanned fixes](docs/screenshots/scan-example-1440.png)
