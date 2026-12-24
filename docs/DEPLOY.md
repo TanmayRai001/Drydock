@@ -108,6 +108,8 @@ several instances would each allow the full rate.
 
 Vercel's ordinary Next.js build has no promise of a `git` binary, so Drydock ships
 [`Dockerfile.vercel`](../Dockerfile.vercel), which Vercel builds as a container (a beta feature).
+`vercel.json` sets the framework to `container`; without it Vercel builds an ordinary Next.js site,
+whose scans fail (`/api/health` reports `"git": false`).
 Import the repository, add the environment variable `PORT=3000` and deploy. `ENV PORT` in the file
 does not change Vercel's routing port. Never add `DRYDOCK_ALLOW_LOCAL`.
 
@@ -116,7 +118,8 @@ does not change Vercel's routing port. Never add `DRYDOCK_ALLOW_LOCAL`.
 - Vercel may run several instances, and rate limits are kept per instance, so they are looser than on
   a single server.
 - Fix PR stays on: a visitor's GitHub token passes through your server for that one request.
-- Not yet tried on Vercel itself. These points come from Vercel's published guides.
+- These points come from Vercel's published guides. After deploying, check that `/api/health` reports
+  `"git": true`.
 
 ## Render
 
