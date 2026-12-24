@@ -44,6 +44,34 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+  windows:
+    name: Unit tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # Default line-ending settings on purpose: a normal Windows clone gets CRLF files.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
   e2e:
     name: End-to-end and accessibility
     runs-on: ubuntu-latest
