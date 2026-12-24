@@ -1,0 +1,18 @@
+# One-click deploy on Render (render.com): New > Blueprint > pick this repository.
+# See docs/DEPLOY.md. Never add DRYDOCK_ALLOW_LOCAL here: it lets visitors read server files.
+services:
+  - type: web
+    name: drydock
+    runtime: docker
+    plan: free
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      # Render fronts services with Cloudflare, which overwrites this header on every request.
+      - key: DRYDOCK_CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      # Visitors can't send their own AI keys through this server.
+      - key: DRYDOCK_ALLOW_BYO_KEY
+        value: "0"
+      - key: NEXT_PUBLIC_DRYDOCK_REPO_URL
+        value: https://github.com/TanmayRai001/Drydock
