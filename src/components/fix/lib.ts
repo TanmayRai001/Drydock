@@ -103,3 +103,20 @@ export async function copyText(text: string): Promise<boolean> {
 export function lineRange(start: number, end: number): string {
   return start === end ? `line ${start}` : `lines ${start}–${end}`;
 }
+
+/** "owner/name" for a GitHub repository URL, else null. */
+export function repoSlug(target: string): { owner: string; name: string } | null {
+  const m = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(target);
+  return m ? { owner: m[1], name: m[2] } : null;
+}
+
+/**
+ * GitHub's new-token page with everything but the repository filled in: the two permissions a Fix
+ * PR needs and a short expiry. Parameters are from GitHub's "managing personal access tokens" docs.
+ */
+export function newTokenUrl(target: string): string {
+  const params = new URLSearchParams({ name: "Drydock fix", description: "Open one Drydock fix pull request", expires_in: "7", contents: "write", pull_requests: "write" });
+  const repo = repoSlug(target);
+  if (repo) params.set("target_name", repo.owner);
+  return `https://github.com/settings/personal-access-tokens/new?${params}`;
+}
