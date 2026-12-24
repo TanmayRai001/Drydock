@@ -34,7 +34,7 @@ function gitApply(text: string, name: string, content: string): string {
     mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     writeFileSync(path.join(dir, name), content);
     writeFileSync(path.join(dir, "x.patch"), text);
-    execFileSync("git", ["apply", "x.patch"], { cwd: dir, stdio: "pipe" });
+    execFileSync("git", ["-c", "core.autocrlf=false", "apply", "x.patch"], { cwd: dir, stdio: "pipe" });
     return readFileSync(path.join(dir, name), "utf8");
   } finally {
     rmSync(dir, { recursive: true, force: true });

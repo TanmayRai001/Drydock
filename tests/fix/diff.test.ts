@@ -73,7 +73,7 @@ test("diff output applies cleanly with git apply on random edits", () => {
       if (oa === ob) continue;
       writeFileSync(path.join(dir, "f"), oa);
       writeFileSync(path.join(dir, "p"), unifiedDiffFiles("f", oa, ob));
-      execFileSync("git", ["apply", "p"], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["-c", "core.autocrlf=false", "apply", "p"], { cwd: dir, stdio: "pipe" });
       assert.equal(readFileSync(path.join(dir, "f"), "utf8"), ob);
     }
   } finally {

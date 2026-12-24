@@ -97,7 +97,7 @@ app.get("/file", (req, res) => {
       const filePath = path.resolve(baseDir, path.basename(String(name)));
       return filePath.startsWith(baseDir + path.sep) ? filePath : null;
     };
-    assert.equal(check("report.pdf"), path.join("/srv/app/files", "report.pdf"));
+    assert.equal(check("report.pdf"), path.resolve("/srv/app/files", "report.pdf"));
     for (const bad of ["", ".", ".."]) assert.equal(check(bad), null, JSON.stringify(bad));
     for (const sneaky of ["../../etc/passwd", "/etc/passwd", "a/../../../etc/passwd", "../files-evil/x", ["..", "x"]]) {
       const r = check(sneaky);
