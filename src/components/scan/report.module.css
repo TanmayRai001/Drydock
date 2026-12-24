@@ -887,3 +887,29 @@
     gap: var(--s-2) var(--s-4);
   }
 }
+
+/* Before and after, when this repository was scanned before. */
+.compare {
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.compare p {
+  margin: 0;
+}
+
+.compareTitle {
+  margin: 0 0 var(--s-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.compare .compareHint {
+  margin-top: var(--s-2);
+  color: var(--ink-2);
+}

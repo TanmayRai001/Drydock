@@ -10,6 +10,7 @@ import { ArrowIcon, Button } from "@/components/site";
 import { Report } from "./Report";
 import { ScanFailure, runScan } from "./client";
 import { EXAMPLES, type ExampleId } from "./examples";
+import { compareScans, summarize, swapLastScan, type ScanSummary } from "./history";
 import { plural } from "./lib";
 import styles from "./scan.module.css";
 
@@ -18,7 +19,7 @@ type View =
   | { kind: "loadingExample" }
   | { kind: "scanning"; target: string; stage: ScanStage; detail?: string }
   | { kind: "error"; target: string; code: ScanErrorCode | "network"; message: string; retryAfter?: number }
-  | { kind: "results"; result: ScanResult; exampleLabel?: string; focus: boolean };
+  | { kind: "results"; result: ScanResult; exampleLabel?: string; previous?: ScanSummary | null; focus: boolean };
 
 const STAGES: { id: Exclude<ScanStage, "done">; label: string; hint: string }[] = [
   { id: "validate", label: "Validating URL", hint: "Checking the address and that the repository is public" },
@@ -110,9 +111,13 @@ export function ScanApp({ initialRepo, initialExample }: Props) {
         ac.signal,
       );
       if (ac.signal.aborted) return;
-      setView({ kind: "results", result, focus: true });
+      const previous = swapLastScan(() => window.localStorage, result);
+      setView({ kind: "results", result, previous, focus: true });
       const n = result.findings.filter((f) => !f.inTestCode).length;
-      announce(`Scan complete. Score ${result.score} out of 100, grade ${result.grade}. ${plural(n, "finding")}.`);
+      announce(
+        `Scan complete. Score ${result.score} out of 100, grade ${result.grade}. ${plural(n, "finding")}.` +
+          (previous ? ` Since your last scan: ${compareScans(previous, summarize(result))}` : ""),
+      );
     } catch (err) {
       if (ac.signal.aborted) return;
       const f = err instanceof ScanFailure ? err : new ScanFailure("internal", "Something went wrong while scanning. Please try again.");
@@ -266,7 +271,16 @@ export function ScanApp({ initialRepo, initialExample }: Props) {
       )}
 
       {view.kind === "results" && (
-        <Report result={view.result} exampleLabel={view.exampleLabel} onScanAnother={scanAnother} announce={announce} headingRef={headingRef} />
+        <Report
+          result={view.result}
+          exampleLabel={view.exampleLabel}
+          previous={view.previous}
+          // Examples are stored reports: there is nothing to scan again.
+          onScanAgain={view.exampleLabel ? undefined : () => void start(view.result.target)}
+          onScanAnother={scanAnother}
+          announce={announce}
+          headingRef={headingRef}
+        />
       )}
     </>
   );

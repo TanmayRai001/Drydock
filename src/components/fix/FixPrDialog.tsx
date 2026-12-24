@@ -151,6 +151,7 @@ function FixPrForm({ result, items, onClose }: Props) {
               <li key={step}>{step}</li>
             ))}
             <li>Test your app, then press Merge pull request on GitHub.</li>
+            <li>Come back here and press Scan again to compare your score.</li>
             <li>
               Delete your token on{" "}
               <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noreferrer noopener">

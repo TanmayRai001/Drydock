@@ -303,3 +303,30 @@ describe("AI controls follow what the server allows", () => {
     });
   }
 });
+
+describe("scanning the same repository again", () => {
+  it("compares with the last scan, even after a reload", async () => {
+    await withPage({ viewport: DESKTOP }, async (page) => {
+      const target = "https://github.com/acme/app";
+      let result = { ...DEMO, target };
+      await page.route("**/api/scan", (route) =>
+        route.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ type: "result", result })}\n` }),
+      );
+      const compare = page.locator("section[aria-labelledby='compare-heading']");
+      await open(page, `/scan?repo=${encodeURIComponent(target)}`);
+      const again = page.getByRole("button", { name: "Scan again" });
+      await again.waitFor();
+      assert.equal(await compare.count(), 0, "nothing to compare on the first scan");
+
+      await again.click();
+      await compare.waitFor();
+      assert.match(await compare.textContent(), /no change[\s\S]*code is the same/);
+
+      result = { ...DEMO, target, commit: "b".repeat(40), score: 100, findings: [], deductions: [], topIds: [] };
+      await open(page, `/scan?repo=${encodeURIComponent(target)}`);
+      await compare.waitFor();
+      assert.match(await compare.textContent(), new RegExp(`Score ${DEMO.score} → 100 \\(up ${100 - DEMO.score}\\)`));
+      assert.doesNotMatch(await compare.textContent(), /code is the same/);
+    });
+  });
+});
