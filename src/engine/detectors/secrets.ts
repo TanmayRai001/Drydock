@@ -9,6 +9,7 @@
 import path from "node:path";
 import { runGit } from "../fetch";
 import { isEnvExample } from "../files";
+import { MAX_FILE_BYTES, parseSource } from "./code/parse";
 import type { Detector, Finding, ScanContext, Severity, SnippetLine, SourceFile } from "../types";
 import { findingId, redact } from "../util";
 
@@ -635,6 +636,24 @@ async function trackedPaths(ctx: ScanContext): Promise<Set<string> | null> {
 
 const CODE_ENV_REF = /\b(?:process\.env|import\.meta\.env)(?:\.([A-Z][A-Z0-9_]*)|\[\s*["'`]([A-Z][A-Z0-9_]*)["'`]\s*\])/g;
 
+/**
+ * Where a source file holds text, not code: comments, strings and the literal parts of templates.
+ * A variable name mentioned there is not read by anything. A file that can't be parsed has none.
+ */
+function textRanges(file: SourceFile): [number, number][] {
+  const ast = file.content.length <= MAX_FILE_BYTES ? parseSource(file.path, file.content) : null;
+  if (!ast) return [];
+  const out: [number, number][] = (ast.comments ?? []).map((c) => [c.start!, c.end!]);
+  const stack: unknown[] = [ast.program];
+  while (stack.length) {
+    const node = stack.pop() as { type?: unknown; start?: number; end?: number } | null;
+    if (!node || typeof node !== "object") continue;
+    if (node.type === "StringLiteral" || node.type === "TemplateElement" || node.type === "JSXText") out.push([node.start!, node.end!]);
+    else for (const child of Object.values(node)) if (child && typeof child === "object") stack.push(child);
+  }
+  return out;
+}
+
 function clientExposedFinding(file: SourceFile, name: string, line: number, values: string[]): Finding {
   const lines = file.content.split("\n");
   const f: Finding = {
@@ -706,9 +725,13 @@ export function secretsForFile(file: SourceFile): Finding[] {
     const seen = new Set<string>();
     CODE_ENV_REF.lastIndex = 0;
     let m: RegExpExecArray | null;
+    let text: [number, number][] | null = null;
     while ((m = CODE_ENV_REF.exec(file.content))) {
       const name = m[1] ?? m[2];
       if (!name || seen.has(name) || !isClientExposedSecretName(name)) continue;
+      const at = m.index;
+      text ??= textRanges(file);
+      if (text.some(([from, to]) => at >= from && at < to)) continue;
       seen.add(name);
       out.push(clientExposedFinding(file, name, lineAt(starts, m.index), allValues));
     }
