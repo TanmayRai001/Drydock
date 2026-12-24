@@ -88,3 +88,14 @@ test("secrets: a public Firebase key alone doesn't make an env file 'real creden
   const withReal = scanFile(".env.production", `${env}SESSION_SECRET=q8Zr2LmV9xKd4TnB7wYs\n`, "env");
   assert.ok(withReal.some((f) => f.ruleId === "secret.env-committed"));
 });
+
+test("secrets: a browser-exposed name in a comment or string is not a use of it", () => {
+  const name = "process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY";
+  const exposed = (code: string) => scanFile("src/a.ts", code).filter((f) => f.ruleId === "secret.client-exposed");
+  assert.equal(exposed(`/**\n * ${name}\n */\nexport const a = 1; // ${name}\n`).length, 0);
+  assert.equal(exposed(`export const doc = "${name}";\nexport const t = \`set ${name}\`;\n`).length, 0);
+  // A real use is still found, on its own line, even after a mention, and inside a template expression.
+  assert.deepEqual(exposed(`// ${name}\nconst k = ${name};\n`).map((f) => f.line), [2]);
+  assert.equal(exposed(`const h = \`Bearer \${${name}}\`;\n`).length, 1);
+  assert.equal(exposed(`const = ; ${name}`).length, 1);
+});
