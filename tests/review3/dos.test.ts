@@ -152,7 +152,8 @@ describe("review3: the history hunt is not quadratic in the number of old keys",
       last = Date.now();
       const { value, ms } = await timedAsync(() => scanDirectory(t.dir));
       assert.ok(ms < 10_000, `took ${ms} ms`);
-      assert.ok(maxLag < 3000, `event loop blocked for ${maxLag} ms`);
+      // Wide enough for a slow Windows CI machine (3041 ms seen); the bug this guards against was 136 s.
+      assert.ok(maxLag < 6000, `event loop blocked for ${maxLag} ms`);
       const hist = value.findings.filter((f) => f.ruleId === "secret.history");
       assert.equal(hist.length, 25, "at most 25 history findings per file per commit");
       assert.ok(!JSON.stringify(value).includes(keys[0]));

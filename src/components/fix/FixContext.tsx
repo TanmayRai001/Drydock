@@ -40,6 +40,8 @@ interface FixContextValue {
   aiPatches: ReadonlyMap<string, Patch>;
   announce: (message: string) => void;
   providerLabel: string;
+  /** False when this server offers neither a local model nor your own key: the AI controls are hidden. */
+  aiAvailable: boolean;
 }
 
 const Ctx = createContext<FixContextValue | null>(null);
@@ -138,7 +140,7 @@ export function FixProvider({ children, announce: announceProp }: { children: Re
         if (!ac.signal.aborted) setStatus({ state: "error" });
       })
       .finally(() => {
-        statusAbort.current = null;
+        if (statusAbort.current === ac) statusAbort.current = null;
       });
   }, []);
 
@@ -149,8 +151,16 @@ export function FixProvider({ children, announce: announceProp }: { children: Re
       for (const c of map.values()) c.abort();
       map.clear();
       statusAbort.current?.abort();
+      statusAbort.current = null;
     };
   }, []);
+
+  // Ask once what the server allows, so controls that could do nothing are never offered.
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+  // Hidden until the server answers. If it can't be asked, show them: the dialog explains and retries.
+  const aiAvailable = status.state === "ready" ? status.status.ollama.enabled || status.status.byoKey : status.state === "error";
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -233,8 +243,9 @@ export function FixProvider({ children, announce: announceProp }: { children: Re
       aiPatches,
       announce,
       providerLabel: describeProvider(settings),
+      aiAvailable,
     }),
-    [settings, setSettings, status, loadStatus, settingsOpen, openSettings, closeSettings, entries, ask, cancel, aiPatches, announce],
+    [aiAvailable, settings, setSettings, status, loadStatus, settingsOpen, openSettings, closeSettings, entries, ask, cancel, aiPatches, announce],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

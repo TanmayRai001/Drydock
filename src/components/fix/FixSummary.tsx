@@ -21,7 +21,7 @@ interface Props {
 
 /** "N of M findings have a verified fix", plus Download all patches, Fix PR and AI settings. */
 export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
-  const { announce, openSettings, providerLabel } = useFix();
+  const { announce, openSettings, providerLabel, aiAvailable } = useFix();
   const [prOpen, setPrOpen] = useState(false);
   const noneId = useId();
   const items: FixItem[] = useMemo(
@@ -106,9 +106,11 @@ export function FixSummary({ result, repoLabel, canOpenPr, fileName }: Props) {
             <CheckIcon /> Open a pull request
           </button>
         )}
-        <button type="button" className={ui.btnGhost} onClick={openSettings} aria-haspopup="dialog">
-          <SparkIcon /> AI explanations: <span className={styles.provider}>{providerLabel}</span>
-        </button>
+        {aiAvailable && (
+          <button type="button" className={ui.btnGhost} onClick={openSettings} aria-haspopup="dialog">
+            <SparkIcon /> AI explanations: <span className={styles.provider}>{providerLabel}</span>
+          </button>
+        )}
       </div>
       {canOpenPr && n > 0 && <FixPrDialog open={prOpen} onClose={() => setPrOpen(false)} result={result} repoLabel={repoLabel} items={items} />}
     </div>
