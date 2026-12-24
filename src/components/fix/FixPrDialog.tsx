@@ -6,7 +6,7 @@ import { FixApiError, openFixPr, type FixPrResponse } from "./api";
 import { Dialog } from "./Dialog";
 import { overlaps } from "./diff";
 import { useFix } from "./FixContext";
-import { lineRange } from "./lib";
+import { newTokenUrl, repoSlug, lineRange } from "./lib";
 import ui from "./ui.module.css";
 import styles from "./pr.module.css";
 
@@ -80,6 +80,9 @@ function FixPrForm({ result, items, onClose }: Props) {
     return ids;
   }, [chosen]);
 
+  /** Extra steps the chosen patches need, such as installing a package. */
+  const installs = [...new Set(chosen.flatMap((c) => c.patch.followUps ?? []))];
+
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -139,8 +142,25 @@ function FixPrForm({ result, items, onClose }: Props) {
           Pull request #{state.pr.number} is open
         </p>
         <p className={styles.text}>
-          Review it on GitHub before merging. Branch <code>{state.pr.branch}</code>.
+          Your code hasn&apos;t changed yet. It is waiting on the branch <code>{state.pr.branch}</code>.
         </p>
+        <section className={styles.help} aria-label="What to do next">
+          <ol className={styles.steps}>
+            <li>Open the pull request and read the changes under Files changed.</li>
+            {installs.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+            <li>Test your app, then press Merge pull request on GitHub.</li>
+            <li>
+              Delete your token on{" "}
+              <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noreferrer noopener">
+                GitHub&apos;s token list
+                <span className={ui.srOnly}> (opens in a new tab)</span>
+              </a>
+              .
+            </li>
+          </ol>
+        </section>
         <div className={styles.row}>
           <a className={ui.btnPrimary} href={state.pr.url} target="_blank" rel="noreferrer noopener">
             View pull request #{state.pr.number}
@@ -193,6 +213,34 @@ function FixPrForm({ result, items, onClose }: Props) {
         </ul>
       </fieldset>
 
+      <section className={styles.help} aria-labelledby={`${base}-steps`}>
+        <h3 id={`${base}-steps`} className={styles.stepsTitle}>
+          How to get your token (about a minute)
+        </h3>
+        <p>A token is a temporary password that lets Drydock open the pull request. It only works for a project you own.</p>
+        <ol className={styles.steps}>
+          <li>
+            Open{" "}
+            <a href={newTokenUrl(result.target)} target="_blank" rel="noreferrer noopener">
+              GitHub&apos;s token page
+              <span className={ui.srOnly}> (opens in a new tab)</span>
+            </a>
+            . The name, a 7-day expiry and the permissions are already filled in.
+          </li>
+          <li>
+            Under <strong>Repository access</strong>, choose <strong>Only select repositories</strong> and pick{" "}
+            <strong>{repoSlug(result.target)?.name ?? "this project"}</strong>.
+          </li>
+          <li>
+            Check that <strong>Contents</strong> and <strong>Pull requests</strong> say <strong>Read and write</strong>.
+          </li>
+          <li>
+            Click <strong>Generate token</strong> and copy it. GitHub shows it only once.
+          </li>
+          <li>Paste it below and press the Open pull request button.</li>
+        </ol>
+      </section>
+
       <div className={styles.field}>
         <label htmlFor={`${base}-token`}>GitHub token</label>
         <input
@@ -212,25 +260,9 @@ function FixPrForm({ result, items, onClose }: Props) {
             {tokenError}
           </p>
         )}
-        <div id={`${base}-token-help`} className={styles.help}>
-          <p>
-            Create a{" "}
-            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer noopener">
-              fine-grained personal access token
-              <span className={ui.srOnly}> (opens GitHub in a new tab)</span>
-            </a>{" "}
-            with access to <strong>only this repository</strong> and these permissions:
-          </p>
-          <ul>
-            <li>
-              <strong>Contents:</strong> Read and write
-            </li>
-            <li>
-              <strong>Pull requests:</strong> Read and write
-            </li>
-          </ul>
-          <p>The token is sent once to open the PR and is never stored.</p>
-        </div>
+        <p id={`${base}-token-help`} className={styles.note}>
+          The token is sent once to open the PR and is never stored.
+        </p>
       </div>
 
       <div ref={statusRef} tabIndex={-1} className={styles.statusSlot}>
