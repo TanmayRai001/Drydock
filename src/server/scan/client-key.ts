@@ -9,12 +9,24 @@ import { isIP } from "node:net";
  * hosting platforms do). Set DRYDOCK_PROXY_HOPS=N when N trusted proxies append to the
  * header instead: the key is then taken N entries from the right, which a client cannot forge.
  *
+ * Some hosts put a varying number of proxies in front of the app, so counting does not work.
+ * There, set DRYDOCK_CLIENT_IP_HEADER to a header that the outermost proxy always overwrites
+ * (Cloudflare's cf-connecting-ip). Only that header is then read. Never set it to a header the
+ * proxy passes through unchanged, or a client can pick its own key.
+ *
  * Entries that are not valid IP addresses are ignored. IPv6 addresses are reduced to their
  * /64 prefix, because one host usually controls a whole /64 and could otherwise rotate
  * addresses to dodge the limit. When no usable address is found, every such caller shares
  * one "unknown" bucket, which errs on the side of limiting.
  */
 export function clientKey(headers: Headers): string {
+  const trusted = process.env.DRYDOCK_CLIENT_IP_HEADER?.trim();
+  if (trusted) {
+    // No fallback: a request without it did not come through the proxy that sets it.
+    const value = /^[A-Za-z0-9-]+$/.test(trusted) ? headers.get(trusted) : null;
+    return (value && normalizeIp(value.trim())) || "unknown";
+  }
+
   const hops = Math.max(0, Math.min(10, Number.parseInt(process.env.DRYDOCK_PROXY_HOPS ?? "0", 10) || 0));
   const xff = (headers.get("x-forwarded-for") ?? "")
     .split(",")

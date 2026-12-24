@@ -142,6 +142,7 @@ read the files of any folder the server can read.
 |---|---|---|
 | `DRYDOCK_ALLOW_LOCAL` | unset | Set to `1` to allow absolute folder paths in the web app and API. Local use only. |
 | `DRYDOCK_PROXY_HOPS` | `0` | Number of trusted proxies that append to `X-Forwarded-For`. With `0`, the left-most address is used, which is only trustworthy if your edge proxy replaces the header. |
+| `DRYDOCK_CLIENT_IP_HEADER` | unset | A header your outermost proxy always overwrites with the visitor's address (for example `cf-connecting-ip`). When set, rate limits use only this header. |
 | `DRYDOCK_ENABLE_OLLAMA` | unset | Set to `1` to allow the local Ollama AI provider. |
 | `DRYDOCK_OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens (server-side only). |
 | `DRYDOCK_OLLAMA_MODEL` | unset | Ollama model used when the browser doesn't pick one. |

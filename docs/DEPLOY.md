@@ -104,6 +104,23 @@ several instances would each allow the full rate.
    and a scan of `https://github.com/OWASP/NodeGoat` should finish. Then go through the hardening
    checklist below.
 
+## Render
+
+[`render.yaml`](../render.yaml) describes one free Docker web service. In Render: **New**, then
+**Blueprint**, pick this repository and apply. It sets the health check and the variables below.
+
+- `DRYDOCK_CLIENT_IP_HEADER=cf-connecting-ip`: Render's proxy chain appends to `X-Forwarded-For` a
+  number of times it does not document, so counting hops is unreliable. This relies on developers'
+  reports, not on an official Render statement. To check it, make six scans in ten minutes from one
+  network (the sixth is refused), then one from another network (it should work).
+- `DRYDOCK_ALLOW_BYO_KEY=0`: visitors can't send AI keys through your server.
+- Fix PR stays on, so a visitor who uses it sends their GitHub token to your server. It is used for
+  that request only and is not stored or logged.
+
+Measured before deploying, not on Render: the standalone server used about 90 MB idle and peaked at
+355 MB while scanning OWASP Juice Shop, including two scans at once. A scan of it took about 4 CPU
+seconds, so expect tens of seconds on a fraction of a CPU.
+
 ## Environment variables
 
 Every variable the code reads, found by searching the source for `DRYDOCK_` and `process.env`:
@@ -115,6 +132,7 @@ Every variable the code reads, found by searching the source for `DRYDOCK_` and 
 | `NEXT_PUBLIC_SITE_URL` | **set** | `http://localhost:3000` | Absolute site URL for Open Graph links. Public by design (no secret). Build time only: compiled into the pages, so pass it to `next build` (Docker: `--build-arg`). |
 | `NEXT_PUBLIC_DRYDOCK_REPO_URL` | recommended | unset | Public source repository, shown as the "GitHub" links in the header, footer and landing page. Must be `https://github.com/<owner>/<repo>`; any other value counts as unset. When unset, those links are left out. Build time only, like `NEXT_PUBLIC_SITE_URL`. |
 | `DRYDOCK_PROXY_HOPS` | **set** | `0` | How many trusted proxies append to `X-Forwarded-For`. Rate limiting keys on the client address. Most container hosts and a single reverse proxy mean `1`. With `0` the left-most address is used, which a client can forge unless your edge replaces the header. Get this right or the per-client limits are meaningless. |
+| `DRYDOCK_CLIENT_IP_HEADER` | behind Cloudflare | unset | A header the outermost proxy always overwrites with the visitor's address. When set, rate limits read only this header and ignore `DRYDOCK_PROXY_HOPS`. Never name a header that reaches the app as the client sent it. |
 | `DRYDOCK_ALLOW_LOCAL` | **never** | unset | `1` lets the web app scan absolute folder paths on the server and also enables a local Ollama model. On a public server it lets anyone read any folder the server can read. Local use only. |
 | `DRYDOCK_ENABLE_OLLAMA` | normally unset | unset | `1` enables the local-model provider without local folders. Only useful if an Ollama server runs next to Drydock and you accept the GPU or CPU cost of strangers' requests. |
 | `DRYDOCK_OLLAMA_URL` | with Ollama only | `http://127.0.0.1:11434` | Where Ollama listens. Read from the server environment only; a URL sent by a browser is ignored. |
