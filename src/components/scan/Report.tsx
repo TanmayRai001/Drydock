@@ -9,6 +9,7 @@ import { withAiPatches } from "@/components/fix/lib";
 import { FindingItem } from "./FindingItem";
 import { SeverityIcon, SeverityTag } from "./Severity";
 import { buildMarkdown } from "./markdown";
+import { compareScans, summarize, type ScanSummary } from "./history";
 import {
   GITHUB_REPO_URL,
   SEVERITY_LABEL,
@@ -31,6 +32,10 @@ interface Props {
   /** Set for stored example reports, e.g. "Example report · OWASP NodeGoat". */
   exampleLabel?: string;
   onScanAnother: () => void;
+  /** Scans the same repository again; absent for stored examples. */
+  onScanAgain?: () => void;
+  /** Numbers from the previous scan of this repository in this browser. */
+  previous?: ScanSummary | null;
   announce: (message: string) => void;
   headingRef: Ref<HTMLHeadingElement>;
 }
@@ -44,7 +49,7 @@ export function Report(props: Props) {
   );
 }
 
-function ReportBody({ result: scanned, exampleLabel, onScanAnother, announce, headingRef }: Props) {
+function ReportBody({ result: scanned, exampleLabel, onScanAnother, onScanAgain, previous, announce, headingRef }: Props) {
   const { aiPatches } = useFix();
   // Verified AI patches join the exports, the patch download and the pull request.
   const result = useMemo(() => withAiPatches(scanned, aiPatches), [scanned, aiPatches]);
@@ -103,8 +108,22 @@ function ReportBody({ result: scanned, exampleLabel, onScanAnother, announce, he
             </div>
           </dl>
         </div>
-        <ReportActions result={result} exampleLabel={exampleLabel} onScanAnother={onScanAnother} announce={announce} />
+        <ReportActions result={result} exampleLabel={exampleLabel} onScanAgain={onScanAgain} onScanAnother={onScanAnother} announce={announce} />
       </header>
+
+      {previous && (
+        <section className={styles.compare} aria-labelledby="compare-heading">
+          <h2 id="compare-heading" className={styles.compareTitle}>
+            Since your last scan
+          </h2>
+          <p>{compareScans(previous, summarize(scanned))}</p>
+          {previous.commit && previous.commit === scanned.commit && (
+            <p className={styles.compareHint}>
+              The code is the same as last time (commit {shortSha(scanned.commit)}). If you opened a pull request, merge it on GitHub, then scan again.
+            </p>
+          )}
+        </section>
+      )}
 
       <ScorePanel result={result}>
         <FixSummary result={result} repoLabel={name} canOpenPr={canOpenPr} fileName={reportFileName(result, "patch")} />
@@ -134,11 +153,13 @@ function ReportBody({ result: scanned, exampleLabel, onScanAnother, announce, he
 function ReportActions({
   result,
   exampleLabel,
+  onScanAgain,
   onScanAnother,
   announce,
 }: {
   result: ScanResult;
   exampleLabel?: string;
+  onScanAgain?: () => void;
   onScanAnother: () => void;
   announce: (m: string) => void;
 }) {
@@ -182,6 +203,11 @@ function ReportActions({
 
   return (
     <div className={styles.actions}>
+      {onScanAgain && (
+        <button type="button" className={styles.btn} onClick={onScanAgain}>
+          Scan again
+        </button>
+      )}
       <button type="button" className={styles.btnGhost} onClick={onScanAnother}>
         Scan another repo
       </button>
