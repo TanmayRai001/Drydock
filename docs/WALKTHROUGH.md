@@ -48,7 +48,7 @@ for interview preparation.
 
 ```bash
 npm install
-npm test                                   # 569 tests, about 8 seconds
+npm test                                   # 584 tests, about 8 seconds
 npm run dev                                # then open http://localhost:3000/scan?example=demo
 npx tsx scripts/make-demo-repo.ts /tmp/notes-api
 npm run scan -- /tmp/notes-api             # score 0, grade F, 12 findings, as in demo.json
@@ -802,7 +802,7 @@ renders user-supplied HTML.
 
 **Unit tests.** `npm test` runs `tsx --test "tests/**/*.test.ts"`: Node's built-in test runner, with
 `tsx` compiling TypeScript on the fly, so there's no Jest or Vitest to configure. At `e065a54` it
-ran 543 tests in 79 suites (569 tests since [D25]) in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
+ran 543 tests in 79 suites (584 tests since [D25]) in about 8 seconds. Rule tests use helpers in `tests/code/helpers.ts`:
 `scanRule(rule, code, path)` runs the detector on an inline snippet, and `flowStr(finding)` turns a
 flow into a string like `source:3:req.query.id > pass:4:userId > sink:6:pool.query(…)` that is easy to
 assert. Tests that need git build temporary repositories, and GitHub tests use a fake API that records
@@ -1064,7 +1064,7 @@ built it with AI coding agents: my job was scoping, directing, reviewing and ver
   behaviour for normal input.
 - Hardened the scanner against hostile repositories (sandboxed git, pre-checkout size checks, linear
   regexes, in-engine secret redaction) through three review rounds that fixed **32** security and
-  correctness issues, each with a regression test (**569** automated tests).
+  correctness issues, each with a regression test (**584** automated tests).
 - Directed AI coding agents through scoping, parallel builds against shared contracts, and independent
   review; shipped CI (typecheck, lint, tests, Playwright + axe accessibility checks, Docker smoke test).
 

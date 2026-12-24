@@ -278,6 +278,8 @@ const BARE_ASSIGN = /^\s*(?:export\s+)?([A-Za-z_][\w.-]{0,80})\s*(?:=|:)\s*([^\s
 function genericCandidate(name: string, value: string): boolean {
   if (!SECRET_NAME.test(name) || NOT_SECRET_NAME.test(name)) return false;
   if (isPlaceholder(value)) return false;
+  // "@aws-sdk/x": "npm:other@1.2.3" is a dependency alias, not a credential.
+  if (/^(npm|workspace|file|link|portal|patch):/.test(value)) return false;
   // Secrets are printable ASCII; translated UI strings are not.
   if (!/^[\x21-\x7e]+$/.test(value)) return false;
   // 0x + 40 hex is a public blockchain address, not a key.
@@ -360,16 +362,19 @@ export function findSecrets(text: string, opts: FindOptions = {}): SecretMatch[]
       if (generic >= maxGeneric || !genericCandidate(name, value)) return;
       generic++;
       seen.add(value);
+      // Algolia DocSearch: an apiKey beside appId and indexName is meant to be in the browser.
+      const near = lines.slice(Math.max(0, lineNo - 5), lineNo + 4).join("\n");
+      const searchKey = /^api_?key$/i.test(name) && /^[0-9a-f]{32}$/i.test(value) && /\bappId\b/.test(near) && /\bindexName\b/.test(near);
       provider.push({
         provider: "generic",
-        label: "Possible hardcoded secret",
+        label: searchKey ? "Algolia search key (public by design; make sure it is search-only)" : "Possible hardcoded secret",
         value,
         fingerprint: value,
         related: [],
         line: lineNo,
         endLine: lineNo,
         column: col,
-        severity: "medium",
+        severity: searchKey ? "low" : "medium",
         confidence: "medium",
         kind: "generic",
         evidence: `${name} = "${redact(value)}" (random-looking, ${shannon(value).toFixed(1)} bits/char)`,
@@ -673,7 +678,9 @@ export function secretsForFile(file: SourceFile): Finding[] {
       }
     }
     if (!example) {
-      const providerValues = matches.filter((m) => m.kind === "provider").map((m) => m.value);
+      // Firebase web keys are meant to be public, so they don't make an env file "real credentials".
+      // (Redaction, in secretValuesIn, still masks them.)
+      const providerValues = matches.filter((m) => m.kind === "provider" && !(m.provider === "google-api-key" && m.severity === "low")).map((m) => m.value);
       const sensitive = entries.filter((e) => isSensitiveEnvEntry(e, providerValues));
       if (sensitive.length > 0) {
         const names = sensitive.map((e) => e.name);

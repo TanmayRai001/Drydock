@@ -25,14 +25,31 @@ function reportHtml(at: Node, value: Node, what: string, fn: FnCtx, fc: FileCtx)
     });
     return;
   }
+  // Still shown, but low: these two usually hold markup that is already escaped.
+  const usually = isMember(v) && propName(v) === "outerHTML"
+    ? "copies an element's own markup"
+    : isHighlighterState(v, fc)
+      ? "holds syntax-highlighter output"
+      : null;
   fc.report({
     ruleId: "xss.dangerous-html",
-    severity: "medium",
+    severity: usually ? "low" : "medium",
     confidence: "medium",
-    title: `${what} renders ${fc.text(v, 40)} without sanitising it`,
+    title: usually ? `${what} renders ${fc.text(v, 40)}, which ${usually}; check nothing else feeds it` : `${what} renders ${fc.text(v, 40)} without sanitising it`,
     node: at,
     evidence: fc.text(at, 120),
   });
+}
+
+/** `const [html, setHtml] = useState()` in a file that imports a highlighter, which escapes its input. */
+function isHighlighterState(v: Node, fc: FileCtx): boolean {
+  const name = rootIdent(v);
+  if (!name || !/^\w+$/.test(name)) return false;
+  const text = fc.file.content;
+  return (
+    /(?:\bfrom\s+|\bimport\(\s*)["'](?:shiki|prismjs|highlight\.js)\b/.test(text) &&
+    new RegExp(`\\[\\s*${name}\\s*,\\s*set\\w+\\s*\\]\\s*=\\s*(?:React\\.)?useState\\b`).test(text)
+  );
 }
 
 function checkJsxAttr(n: Node, fn: FnCtx, fc: FileCtx): void {

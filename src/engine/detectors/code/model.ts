@@ -139,6 +139,8 @@ export class FileCtx {
   /** "page" for app/ pages and layouts, "route" for route handlers, else null. */
   readonly nextKind: "page" | "route" | null;
   useServerFile = false;
+  /** Request fields a route handler only reaches after a format check (express-validator), keyed by handler node. */
+  readonly validatedFields = new Map<Node, Set<string>>();
   /** Build scripts and CLI tooling: inputs come from the developer, so untraced findings are not reported. */
   readonly isTooling: boolean;
   /** Raw secret values in this file (provider keys, high-entropy assignments), computed on first use. */
@@ -161,7 +163,7 @@ export class FileCtx {
     if (/(^|\/)app\/(.*\/)?route\.[cm]?[jt]sx?$/.test(p)) this.nextKind = "route";
     else if (/(^|\/)app\/(.*\/)?(page|layout|default|template|opengraph-image|twitter-image)\.[cm]?[jt]sx?$/.test(p)) this.nextKind = "page";
     else this.nextKind = null;
-    this.isTooling = /(^|\/)(Gruntfile|gulpfile|Jakefile|Gulpfile)\.[cm]?[jt]s$|^(scripts?|tools|bin|benchmarks?|perf)\/|\/(benchmarks?)\/|(^|\/)[\w.-]+\.config\.[cm]?[jt]s$/.test(p);
+    this.isTooling = /(^|\/)(Gruntfile|gulpfile|Jakefile|Gulpfile)\.[cm]?[jt]s$|^(scripts?|tools|bin|benchmarks?|perf|extra|\.scripts|\.github|\.hygen|remix\.init)\/|\/(benchmarks?)\/|(^|\/)[\w.-]+\.config\.[cm]?[jt]s$/.test(p);
     for (const cs of configSecrets.values()) if (cs.file === p) this.addSecretLiteral(cs.value);
   }
 

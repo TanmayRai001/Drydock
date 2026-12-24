@@ -8,6 +8,9 @@ import { describe, it } from "node:test";
 import { collapse, combinedPatchText, diffRows, patchText, splitRows, wordDiff, overlaps, gitPath } from "../../src/components/fix/diff";
 
 const file = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`);
+/** git on Windows rewrites line endings by default; these tests compare exact bytes. */
+const EXACT = ["-c", "core.autocrlf=false"];
+
 function region(start: number, end: number) { return file.slice(start - 1, end).join("\n"); }
 
 function applyAndRead(patch: string, files: Record<string, string>): Record<string, string> {
@@ -15,8 +18,8 @@ function applyAndRead(patch: string, files: Record<string, string>): Record<stri
   execFileSync("git", ["init", "-q"], { cwd: dir });
   for (const [f, c] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), c); }
   writeFileSync(path.join(dir, "x.patch"), patch);
-  execFileSync("git", ["apply", "--check", "x.patch"], { cwd: dir });
-  execFileSync("git", ["apply", "x.patch"], { cwd: dir });
+  execFileSync("git", [...EXACT, "apply", "--check", "x.patch"], { cwd: dir });
+  execFileSync("git", [...EXACT, "apply", "x.patch"], { cwd: dir });
   try {
     return Object.fromEntries(Object.keys(files).map((f) => [f, readFileSync(path.join(dir, f), "utf8")]));
   } finally {

@@ -77,7 +77,9 @@ describe("review3: rate-limit key behind trusted proxies", () => {
 
 describe("review3: the clone's work tree is sized before checkout", () => {
   it("sums blob sizes from real `git ls-tree -r -l -z` output, ignoring submodules", () => {
-    const t = tempTree({ "a.txt": "x".repeat(1000), "dir/b.js": "y".repeat(234), "weird\nname.js": "z" });
+    // Windows can't create a file name with a newline, so there the odd name is left out.
+    const odd: Record<string, string> = process.platform === "win32" ? {} : { "weird\nname.js": "z" };
+    const t = tempTree({ "a.txt": "x".repeat(1000), "dir/b.js": "y".repeat(234), ...odd });
     try {
       const git = (...args: string[]) =>
         execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@invalid", "-c", "commit.gpgsign=false", ...args], { cwd: t.dir, encoding: "utf8" });
@@ -87,7 +89,7 @@ describe("review3: the clone's work tree is sized before checkout", () => {
       git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`);
       git("commit", "-q", "-m", "x");
       const out = git("ls-tree", "-r", "-l", "-z", "--full-tree", "HEAD");
-      assert.equal(workTreeBytes(out), 1235);
+      assert.equal(workTreeBytes(out), 1234 + Object.keys(odd).length);
     } finally {
       t.cleanup();
     }
@@ -113,7 +115,8 @@ describe("review3: history paths with C-quoted names", () => {
     assert.equal(unquoteGitPath("caf\\303\\251.env"), "café.env");
   });
 
-  it("a .env still in the tree under a name with a newline is not reported as deleted", async () => {
+  const noNewlineNames = process.platform === "win32" && "Windows can't create a file name with a newline";
+  it("a .env still in the tree under a name with a newline is not reported as deleted", { skip: noNewlineNames }, async () => {
     const t = tempTree({ "src/a.js": "export const x = 1;\n" });
     try {
       const name = "conf\nprod.env";

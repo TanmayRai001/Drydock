@@ -25,7 +25,7 @@ const PASS_METHODS = new Set([
 const PASS_FUNCS = new Set([
   "String", "decodeURIComponent", "decodeURI", "unescape", "JSON.parse", "path.join", "path.resolve",
   "path.normalize", "path.posix.join", "path.posix.resolve", "path.win32.join", "Object.assign", "util.format",
-  "format", "Buffer.from", "join", "resolve", "trunc", "truncate", "utils.trunc", "_.truncate",
+  "format", "join", "resolve", "trunc", "truncate", "utils.trunc", "_.truncate",
 ]);
 /** Encoders: keep taint but mark it safe for some contexts only. */
 const ENCODERS: Record<string, SinkContext[]> = {
@@ -209,6 +209,10 @@ export function taintOf(node: Node | null | undefined, fn: FnCtx, fc: FileCtx, d
       const name = calleeName(n);
       const callee = unwrap(n.callee as Node);
       if (key && ENCODERS[key]) return withCleared(rec(n.arguments[0] as Node), ENCODERS[key]);
+      // A Buffer (and any string made from it) can't be a MongoDB operator object.
+      if (key === "Buffer.from") return withCleared(dedupe(n.arguments.flatMap((a) => rec(a as Node))), ["nosql"]);
+      // ...but parsing text gives objects again.
+      if (key === "JSON.parse") return rec(n.arguments[0] as Node).map((x) => ({ ...x, cleared: x.cleared.filter((c) => c !== "nosql") }));
       if (key && PASS_FUNCS.has(key)) {
         // `join`/`resolve`/`format` alone are only pass-through when imported from path/util.
         if ((key === "join" || key === "resolve" || key === "format") && !fc.moduleOf(key)?.source.match(/^(node:)?(path|util)$/))
@@ -319,6 +323,11 @@ export function isSafeExpr(node: Node | null | undefined, fn: FnCtx, fc: FileCtx
       const callee = unwrap(n.callee as Node);
       const root = callee && isMember(callee) ? memberPath(callee.object) : null;
       if (name && SAFE_CALLS.has(name)) return true;
+      // readFileSync(require.resolve("pkg")): the source of an installed dependency, not input.
+      if (name === "readFileSync") {
+        const file = unwrap(n.arguments[0] as Node);
+        if (file && isCall(file) && memberPath(file.callee as Node)?.join(".") === "require.resolve" && isLiteral(file.arguments[0] as Node)) return true;
+      }
       if (root && root[0] === "Math") return true;
       // ids.map(() => "?").join(",")  -> placeholder lists
       if (name === "join" && callee && isMember(callee)) {

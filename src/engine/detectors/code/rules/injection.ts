@@ -1,5 +1,5 @@
 import { isMember, keyName, memberPath, propName, rootIdent, unwrap, type Node } from "../ast";
-import type { CodeRule, FileCtx, FnCtx } from "../model";
+import type { CodeRule, FileCtx, FnCtx, Taint } from "../model";
 import { isSafeExpr, isTypeChecked, shapeOf, taintFor } from "../taint";
 import { asCall, calleeModule, confidenceFor, literalValue, moduleIs, objProp, sinkLabel, tracedFlow, type CallNode } from "./common";
 
@@ -132,6 +132,7 @@ function checkNoSqlProperty(n: Node, fn: FnCtx, fc: FileCtx): void {
 function checkNoSqlCall(n: Node, fn: FnCtx, fc: FileCtx): void {
   const c = asCall(n);
   if (!c) return;
+  noteValidators(n, fc);
   const callee = unwrap(c.callee as Node);
   if (!callee || !isMember(callee)) return;
   const method = propName(callee);
@@ -174,7 +175,7 @@ function checkNoSqlCall(n: Node, fn: FnCtx, fc: FileCtx): void {
     const v = unwrap(p.value as Node);
     if (!v || !(isMember(v) || v.type === "Identifier")) continue;
     const x = taintFor(v, "nosql", fn, fc);
-    if (!x || x.kind !== "body" || x.whole || isTypeChecked(x, fn)) continue;
+    if (!x || x.kind !== "body" || x.whole || isTypeChecked(x, fn) || passedValidation(x, fn, fc)) continue;
     // One finding per request field per function: the same id reused in four queries is one bug.
     const key = `nosql-field:${fn.node.start}:${x.label}`;
     if (fc.notes.has(key)) return;
@@ -335,6 +336,64 @@ function checkCode(n: Node, fn: FnCtx, fc: FileCtx): void {
       reportCode(c, c.arguments[0] as Node, `vm.${name}()`, fn, fc, false);
     }
   }
+}
+
+/* -------------------------------------------------------- express-validator */
+
+/** Checks that an object such as {"$ne": null} can't pass. `exists`, `notEmpty` and `isLength` are not among them. */
+const FORMAT_CHECKS = new Set([
+  "isEmail", "isInt", "isFloat", "isNumeric", "isDecimal", "isBoolean", "isMongoId", "isUUID", "isAlpha",
+  "isAlphanumeric", "isDate", "isISO8601", "isMobilePhone", "isSlug", "isHexadecimal",
+]);
+
+/** "email" for check("email", "…").isEmail() and similar chains, else null. */
+function formatCheckedField(node: Node): string | null {
+  let cur = unwrap(node);
+  let format = false;
+  for (let i = 0; cur && i < 20; i++) {
+    if (cur.type !== "CallExpression") return null;
+    const callee = unwrap(cur.callee as Node);
+    if (callee && isMember(callee)) {
+      if (FORMAT_CHECKS.has(propName(callee) ?? "")) format = true;
+      cur = unwrap(callee.object);
+      continue;
+    }
+    if (!callee || callee.type !== "Identifier" || !/^(check|body|query|param)$/.test(callee.name)) return null;
+    const field = unwrap(cur.arguments[0] as Node);
+    return format && field && field.type === "StringLiteral" ? field.value : null;
+  }
+  return null;
+}
+
+/** router.post("/x", [check("email").isEmail()], handler): remember what reaches that handler checked. */
+function noteValidators(n: Node, fc: FileCtx): void {
+  const c = asCall(n);
+  if (!c || c.arguments.length < 2) return;
+  const fields = new Set<string>();
+  const handlers: Node[] = [];
+  for (const a of c.arguments) {
+    const u = unwrap(a as Node);
+    if (!u) continue;
+    if (u.type === "FunctionExpression" || u.type === "ArrowFunctionExpression") handlers.push(u);
+    else if (u.type === "CallExpression" && unwrap(u.arguments[0] as Node)?.type.includes("Function")) handlers.push(unwrap(u.arguments[0] as Node)!);
+    else
+      for (const item of u.type === "ArrayExpression" ? u.elements : [u]) {
+        const field = item ? formatCheckedField(item as Node) : null;
+        if (field) fields.add(field);
+      }
+  }
+  if (fields.size) for (const h of handlers) fc.validatedFields.set(h, fields);
+}
+
+/** The value is a request field that passed a format check, and the handler rejects failed checks. */
+function passedValidation(x: Taint, fn: FnCtx, fc: FileCtx): boolean {
+  const field = /\.(?:body|query|params)\.(\w+)$/.exec(x.label)?.[1];
+  if (!field) return false;
+  for (let f: FnCtx | null = fn; f; f = f.parent) {
+    if (!fc.validatedFields.get(f.node)?.has(field)) continue;
+    return fc.testNodeText(f.node, "validation-result", /validationResult\s*\(/) && fc.testNodeText(f.node, "validation-empty", /\.isEmpty\s*\(\s*\)/);
+  }
+  return false;
 }
 
 export const injectionRules: CodeRule[] = [

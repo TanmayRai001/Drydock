@@ -132,6 +132,37 @@ These projects are not meant to be vulnerable, so every finding was checked as a
 
 Scored findings: 6, of which 5 are accurate and 1 is a false alarm.
 
+### A second, wider round
+
+28 more ordinary JavaScript/TypeScript repositories were scanned at their default branch in December
+2026 (list below). One (`openstatusHQ/openstatus`) is over the 150 MB size limit; the other 27 gave
+65 findings outside test code, each judged by reading the code. Several clear false-alarm patterns
+showed up and were fixed:
+
+| Pattern | Effect |
+|---|---|
+| Untraced commands in generator and release folders (`.hygen/`, `remix.init/`, `extra/`) | no longer reported (10) |
+| NoSQL field already checked by express-validator (`isEmail()` and a rejected `validationResult`) | no longer reported (2) |
+| NoSQL value that went through `Buffer.from` | no longer reported (1) |
+| `vm.Script` compiling an installed dependency | no longer reported (1) |
+| Dependency alias in `package.json` read as a secret | no longer reported (1) |
+| Env file whose only key is a public Firebase web key called "real credentials" | no longer reported (2) |
+| HTML from a syntax highlighter or an element's own `outerHTML` | lowered to low |
+| Algolia search key | lowered to low |
+
+After the changes the 27 repositories give 48 findings, and NodeGoat, DVNA and Juice Shop give the
+same findings as before. These patterns were fixed on the same repositories that revealed them, so
+this round says nothing about precision on new code. The judgments were made by one reader.
+
+Repositories: sahat/hackathon-starter, madhums/node-express-mongoose-demo, santiq/bulletproof-nodejs,
+w3tecch/express-typescript-boilerplate, brocoders/nestjs-boilerplate, nestjs/typescript-starter,
+typicode/json-server, fastify/demo, bradtraversy/proshop_mern, bradtraversy/devconnector_2.0,
+adrianhajdin/project_mern_memories, nextjs/saas-starter, ixartz/Next-js-Boilerplate,
+timlrx/tailwind-nextjs-starter-blog, steven-tey/precedent, steven-tey/novel, mckaywrigley/chatbot-ui,
+vercel/ai-chatbot, vercel/commerce, vercel/platforms, t3-oss/create-t3-app,
+nextauthjs/next-auth-example, remix-run/indie-stack, sveltejs/realworld, dubinc/dub,
+louislam/uptime-kuma, openstatusHQ/openstatus, excalidraw/excalidraw.
+
 ## Changes made because of this benchmark
 
 Each change came from a specific FP or miss above and has a regression test in `tests/code/`:
@@ -148,7 +179,7 @@ Each change came from a specific FP or miss above and has a regression test in `
 - `cond.includes(x) ? x : default` is an allow-list and clears taint (Juice Shop upload extension).
 - Mongo `update*()` needs two arguments. A one-argument `update(values)` is an ORM instance update (Sequelize).
 - Untraced findings are not reported in build/benchmark tooling (`Gruntfile.js`, top-level `scripts/`,
-  `benchmarks/`). This removed a NodeGoat Gruntfile command finding whose input was the developer's CLI argument.
+  `benchmarks/`, `extra/`, `.github/`, `.hygen/`, `remix.init/`). This removed a NodeGoat Gruntfile command finding whose input was the developer's CLI argument.
 - Config members (`config.table1`), database-generated ids (`result.insertId`) and serialisers/renderers
   (`JSON.stringify`, `renderToString`, QR `renderSVG`) are not treated as attacker input for untraced reports
   (node-mysql2 tests, documenso).

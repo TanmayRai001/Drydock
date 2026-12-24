@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import path from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { acquireTarget, parseGitHubUrl, DrydockError } from "../../src/engine/fetch";
@@ -83,9 +85,10 @@ describe("acquireTarget", () => {
   });
 
   it("scans an existing absolute directory in place when allowed, with a no-op cleanup", async () => {
-    const t = await acquireTarget("/tmp", { allowLocal: true });
+    const dir = path.resolve(tmpdir());
+    const t = await acquireTarget(dir, { allowLocal: true });
     assert.equal(t.isLocal, true);
-    assert.equal(t.dir, "/tmp");
+    assert.equal(t.dir, dir);
     await t.cleanup();
     await assert.rejects(acquireTarget("relative/path", { allowLocal: true }));
     await assert.rejects(acquireTarget("/definitely/not/here", { allowLocal: true }), (e: unknown) => e instanceof DrydockError);
