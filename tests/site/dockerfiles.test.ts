@@ -12,3 +12,7 @@ it("Dockerfile.vercel differs from Dockerfile only inside its vercel blocks", ()
 it("keeps local folder scans off on the public site", () => {
   assert.ok(!read("Dockerfile.vercel").split("\n").some((l) => !l.startsWith("#") && l.includes("DRYDOCK_ALLOW_LOCAL")));
 });
+
+it("tells Vercel to build the container, not a plain Next.js site without git", () => {
+  assert.equal(JSON.parse(read("vercel.json")).framework, "container");
+});
