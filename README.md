@@ -1,4 +1,17 @@
+<div align="center">
+
 # Drydock
+
+**A security pre-flight check for JavaScript and TypeScript projects**
+
+[![CI](https://github.com/TanmayRai001/Drydock/actions/workflows/ci.yml/badge.svg)](https://github.com/TanmayRai001/Drydock/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+<img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
+<img src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+
+[**Try it online**](https://drydock-six.vercel.app) · [Walkthrough](docs/WALKTHROUGH.md) · [Demo video](docs/demo/drydock-demo.mp4) · [Benchmark](docs/BENCHMARK.md)
+
+</div>
 
 A zero-config security pre-flight check for JavaScript and TypeScript repositories. Paste a public
 GitHub URL (or point the CLI at a folder) and Drydock reports leaked keys, injection, unsafe
