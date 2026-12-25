@@ -150,7 +150,7 @@ jobs:
             if body=$(curl -fsS http://127.0.0.1:3001/api/health); then
               echo "$body" | grep -q '"git":true'
               curl -fsS http://127.0.0.1:3001/api/ai-status | grep -q '"byoKey":false'
-              curl -fsS http://127.0.0.1:3001/ | grep -q 'github.com/TanmayRai001/Drydock'
+              curl -fsS http://127.0.0.1:3001/ | grep -q 'github.com/definitelynot-tanmay/Drydock'
               exit 0
             fi
             sleep 2

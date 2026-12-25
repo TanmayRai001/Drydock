@@ -15,4 +15,4 @@ services:
       - key: DRYDOCK_ALLOW_BYO_KEY
         value: "0"
       - key: NEXT_PUBLIC_DRYDOCK_REPO_URL
-        value: https://github.com/TanmayRai001/Drydock
+        value: https://github.com/definitelynot-tanmay/Drydock

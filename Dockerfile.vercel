@@ -33,7 +33,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_DRYDOCK_REPO_URL
 # vercel:begin
-ARG NEXT_PUBLIC_DRYDOCK_REPO_URL=https://github.com/TanmayRai001/Drydock
+ARG NEXT_PUBLIC_DRYDOCK_REPO_URL=https://github.com/definitelynot-tanmay/Drydock
 # Link previews (Open Graph) need the public address; without it they point at localhost.
 ARG NEXT_PUBLIC_SITE_URL=https://drydock-six.vercel.app
 # vercel:end

@@ -4,7 +4,7 @@
 
 **A security pre-flight check for JavaScript and TypeScript projects**
 
-[![CI](https://github.com/TanmayRai001/Drydock/actions/workflows/ci.yml/badge.svg)](https://github.com/TanmayRai001/Drydock/actions/workflows/ci.yml)
+[![CI](https://github.com/definitelynot-tanmay/Drydock/actions/workflows/ci.yml/badge.svg)](https://github.com/definitelynot-tanmay/Drydock/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
 <img src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
